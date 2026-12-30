@@ -33,18 +33,14 @@ export class AuthService implements OnModuleInit {
     await this.db.insert(people).values(DEMO_PEOPLE).onConflictDoNothing();
   }
 
-  async signIn(
-    personId: string,
-    password: string,
-    ip: string,
-  ): Promise<{ person: Person; cookie: string }> {
+  signIn(email: string, password: string, ip: string): { person: Person; cookie: string } {
     if (this.attempts.isBlocked(ip)) {
       throw new HttpException('Too many tries. Wait a few minutes.', HttpStatus.TOO_MANY_REQUESTS);
     }
-    const [person] = await this.db.select().from(people).where(eq(people.id, personId));
+    const person = DEMO_PEOPLE.find((account) => account.email === email);
     if (!person || !isSame(password, this.config.get('DEMO_PASSWORD', { infer: true }))) {
       this.attempts.failed(ip);
-      throw new UnauthorizedException('That password is not right.');
+      throw new UnauthorizedException('That email or password is not right.');
     }
     this.attempts.succeeded(ip);
     const body = `${person.id}.${Date.now() + HOURS * 3_600_000}`;

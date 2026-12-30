@@ -35,12 +35,12 @@ export class AuthController {
 
   @Post('session')
   @HttpCode(204)
-  async signIn(
+  signIn(
     @Body(new ZodValidationPipe(SignInSchema)) body: SignInInput,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const { cookie } = await this.auth.signIn(body.personId, body.password, request.ip ?? '');
+    const { cookie } = this.auth.signIn(body.email, body.password, request.ip ?? '');
     response.setHeader(SET_COOKIE, cookie);
   }
 

@@ -7,6 +7,7 @@ export * from './schemas/facts.js';
 export * from './schemas/checks.js';
 export * from './schemas/submission.js';
 export * from './authority.js';
+export * from './permissions.js';
 export * from './facts.js';
 export * from './grounding.js';
 export * from './checks.js';

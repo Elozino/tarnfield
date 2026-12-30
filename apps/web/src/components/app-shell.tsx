@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { canWorkFiles, type Person, ROLE_LABEL, type Session } from '@tarnfield/shared';
+import { can, Permission, type Person, ROLE_LABEL, type Session } from '@tarnfield/shared';
 import { type ReactNode, useLayoutEffect } from 'react';
 import { NavigationType, NavLink, useLocation, useNavigationType } from 'react-router';
 import { api } from '@/lib/api';
@@ -51,14 +51,16 @@ export function AppShell({
           <NavLink to="/" end className={linkClass}>
             Queue
           </NavLink>
-          {canWorkFiles(person.role) && (
+          {can(person.role, Permission.workFiles) && (
             <NavLink to="/inbox" className={linkClass}>
               Inbox
             </NavLink>
           )}
-          <NavLink to="/records" className={linkClass}>
-            Records
-          </NavLink>
+          {can(person.role, Permission.seeRecords) && (
+            <NavLink to="/records" className={linkClass}>
+              Records
+            </NavLink>
+          )}
           <NavLink to="/rules" className={linkClass}>
             Rules
           </NavLink>

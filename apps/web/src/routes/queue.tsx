@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  canWorkFiles,
+  can,
   LEVEL,
+  Permission,
   type Person,
   type QueueItem,
   type QueueView,
@@ -33,7 +34,7 @@ const Strong = ({ children }: { children: ReactNode }) => (
   <strong className="text-ink">{children}</strong>
 );
 
-const Stats = ({ stats }: { stats: QueueView['stats'] }) => (
+const Stats = ({ stats }: { stats: NonNullable<QueueView['stats']> }) => (
   <p className="mb-8 flex max-w-none flex-wrap gap-x-8 gap-y-1 text-soft">
     {stats.firstResponseSeconds !== null && (
       <span>
@@ -99,9 +100,9 @@ export function QueuePage({ person }: { person: Person }) {
 
   return (
     <Page title={title(person, mine.length, toCheck.length)}>
-      <Stats stats={stats} />
+      {stats && <Stats stats={stats} />}
       <Problem error={error} />
-      {items.length === 0 && <Empty canAdd={canWorkFiles(person.role)} />}
+      {items.length === 0 && <Empty canAdd={can(person.role, Permission.workFiles)} />}
       <Group
         title="Waiting for you"
         note="Files already in approval first, then complete ones, oldest first."

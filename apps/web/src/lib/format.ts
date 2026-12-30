@@ -42,7 +42,7 @@ export const day = (date: string) =>
     day: 'numeric',
   });
 
-const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 export function duration(seconds: number) {
   if (seconds < MINUTE) return 'under a minute';

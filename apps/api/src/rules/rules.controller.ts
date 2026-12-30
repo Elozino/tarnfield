@@ -1,6 +1,11 @@
 import { Body, Controller, Get, HttpCode, Put } from '@nestjs/common';
-import { type ChangeRulesInput, ChangeRulesSchema, type Person, Role } from '@tarnfield/shared';
-import { CurrentPerson, Roles } from '../auth/decorators.js';
+import {
+  type ChangeRulesInput,
+  ChangeRulesSchema,
+  Permission,
+  type Person,
+} from '@tarnfield/shared';
+import { CurrentPerson, Needs } from '../auth/decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { RulesService } from './rules.service.js';
 
@@ -16,7 +21,7 @@ export class RulesController {
 
   @Put()
   @HttpCode(204)
-  @Roles(Role.cuo)
+  @Needs(Permission.changeRules)
   change(
     @CurrentPerson() person: Person,
     @Body(new ZodValidationPipe(ChangeRulesSchema)) body: ChangeRulesInput,

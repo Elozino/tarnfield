@@ -2,14 +2,16 @@ import { useQuery } from '@tanstack/react-query';
 import {
   type Appetite,
   AppetiteSchema,
+  can,
+  Permission,
   type Person,
-  Role,
   type Rules,
   type RulesView,
 } from '@tarnfield/shared';
 import { useState } from 'react';
 import { PRIMARY_BUTTON } from '@/components/buttons';
 import { Field, INPUT, TextField } from '@/components/form';
+import { AccessTable } from '@/components/access-table';
 import { PageFailure } from '@/components/failure';
 import { BULLETS, COLUMNS, Page, Problem, SHEET } from '@/components/frame';
 import { RulesSkeleton } from '@/components/loading';
@@ -197,7 +199,7 @@ export function RulesPage({ person }: { person: Person }) {
   const { data, error, refetch } = useQuery(rulesQuery);
   if (!data)
     return error ? <PageFailure error={error} onRetry={() => void refetch()} /> : <RulesSkeleton />;
-  const canEdit = person.role === Role.cuo;
+  const canEdit = can(person.role, Permission.changeRules);
   return (
     <Page
       title="Rules"
@@ -208,6 +210,7 @@ export function RulesPage({ person }: { person: Person }) {
       }
     >
       <Editor key={data.version} view={data} canEdit={canEdit} />
+      <AccessTable role={person.role} />
       <h2 className="mt-8">Changes</h2>
       <ul className={BULLETS}>
         {data.history.map(({ version, reason, author, createdAt }) => (

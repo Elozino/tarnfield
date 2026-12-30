@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  type Person,
+  type Account,
   type QueueItem,
   type QueueView,
   type RecordCheck,
@@ -19,7 +19,7 @@ export const sessionQuery = queryOptions({
 });
 export const peopleQuery = queryOptions({
   queryKey: ['people'],
-  queryFn: () => api.get<Person[]>('people'),
+  queryFn: () => api.get<Account[]>('people'),
 });
 export const queueQuery = queryOptions({
   queryKey: ['submissions'],

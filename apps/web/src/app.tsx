@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Session } from '@tarnfield/shared';
+import { can, Permission, type Person, type Session } from '@tarnfield/shared';
+import type { ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import { AppShell } from './components/app-shell';
 import { TEXT_LINK } from './components/buttons';
@@ -23,6 +24,29 @@ const NotFound = () => (
   </Page>
 );
 
+/** For someone who typed an address their role cannot use. The menu does not offer it. */
+const Only = ({
+  person,
+  needs,
+  children,
+}: {
+  person: Person;
+  needs: Permission;
+  children: ReactNode;
+}) =>
+  can(person.role, needs) ? (
+    children
+  ) : (
+    <Page
+      title="Your role cannot open this page"
+      lead="The Rules page shows what each role can do."
+    >
+      <Link to="/rules" className={TEXT_LINK}>
+        See what each role can do
+      </Link>
+    </Page>
+  );
+
 function SignedIn({ session }: { session: Session }) {
   const { person } = session;
   if (!person) return <SignInPage />;
@@ -31,9 +55,23 @@ function SignedIn({ session }: { session: Session }) {
       <CrashGuard>
         <Routes>
           <Route path="/" element={<QueuePage person={person} />} />
-          <Route path="/inbox" element={<InboxPage />} />
+          <Route
+            path="/inbox"
+            element={
+              <Only person={person} needs={Permission.workFiles}>
+                <InboxPage />
+              </Only>
+            }
+          />
           <Route path="/submissions/:id" element={<SubmissionPage person={person} />} />
-          <Route path="/records" element={<RecordsPage />} />
+          <Route
+            path="/records"
+            element={
+              <Only person={person} needs={Permission.seeRecords}>
+                <RecordsPage />
+              </Only>
+            }
+          />
           <Route path="/rules" element={<RulesPage person={person} />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

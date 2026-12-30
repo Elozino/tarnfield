@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  canWorkFiles,
+  can,
   isClosed,
   isOpenForDecision,
+  Permission,
   type Person,
   ROLE_LABEL,
   type SubmissionDetail,
@@ -111,7 +112,7 @@ export function SubmissionPage({ person }: { person: Person }) {
   const { status, preparation, policyRecord } = submission;
   const isPreparing = status === SubmissionStatus.preparing;
   const isOpen = isOpenForDecision(status);
-  const canWork = canWorkFiles(person.role);
+  const canWork = can(person.role, Permission.workFiles);
   const isJudged = preparation?.recommendation && (isOpen || isClosed(status));
 
   return (
@@ -123,7 +124,7 @@ export function SubmissionPage({ person }: { person: Person }) {
         {status === SubmissionStatus.failed && <Failed submission={submission} canWork={canWork} />}
         {isClosed(status) && <Outcome submission={submission} />}
         {preparation && isJudged && <Advice preparation={preparation} onShow={showSource} />}
-        {preparation && isJudged && isOpen && (
+        {preparation && isOpen && (
           <Decision
             // A new version, or a new holder, starts the form again.
             key={`${preparation.id}-${submission.assignedRole}`}

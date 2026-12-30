@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { PASSWORD } from '../playwright.config';
 import { decide, openSample, signIn } from './helpers';
 
 test('an underwriter refers a file up, and the manager approves it', async ({ page }) => {
@@ -71,6 +72,25 @@ test('shows which address an email to the broker goes to', async ({ page }) => {
   await page.getByLabel('Message').fill('What is the core of the steel panels made of?');
   await page.getByRole('button', { name: 'Send email' }).click();
   await expect(page.getByText(`Leon Fisk to ${address}`)).toBeVisible();
+});
+
+test('an assistant works on a file without seeing the recommendation', async ({ page }) => {
+  await signIn(page, 'Ama Boateng');
+  await expect(page.getByRole('link', { name: 'Records' })).toBeHidden();
+  await openSample(page, 'orrin');
+  await expect(page.getByText('This file is with the Underwriter.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Correct a value' })).toBeVisible();
+  await expect(page.getByText('The agents recommend')).toBeHidden();
+  await page.goto('/records');
+  await expect(page.getByText('Your role cannot open this page')).toBeVisible();
+});
+
+test('signs in with a username and password typed by hand', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Username').fill('helen@tarnfield.example');
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('Chief Underwriting Officer')).toBeVisible();
 });
 
 test('only the chief can change the rules', async ({ page }) => {

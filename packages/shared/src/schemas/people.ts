@@ -21,7 +21,15 @@ export interface Person {
   role: Role;
 }
 
-export const SignInSchema = z.object({ personId: z.string(), password: z.string().max(200) });
+/** Someone who signs in with an email address. */
+export interface Account extends Person {
+  email: string;
+}
+
+export const SignInSchema = z.object({
+  email: z.string().trim().toLowerCase().max(200),
+  password: z.string().max(200),
+});
 export type SignInInput = z.infer<typeof SignInSchema>;
 
 export interface Session {

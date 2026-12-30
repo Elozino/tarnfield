@@ -1,5 +1,6 @@
 import {
-  canWorkFiles,
+  can,
+  Permission,
   FIELD_LABEL,
   type Person,
   REQUIRED_LOCATION,
@@ -29,7 +30,7 @@ const SECTIONS = [
 /** Where the reader came from: the inbox links here, and so does the sign-in page. */
 function wayBack(person: Person | null) {
   if (!person) return { to: '/', label: 'Back to sign in' };
-  return canWorkFiles(person.role)
+  return can(person.role, Permission.workFiles)
     ? { to: '/inbox', label: 'Back to the inbox' }
     : { to: '/', label: 'Back to the queue' };
 }

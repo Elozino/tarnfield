@@ -1,8 +1,8 @@
 import { Controller, Get, Param, Query, Res } from '@nestjs/common';
-import { ActorType, IdSchema, type Person, Role } from '@tarnfield/shared';
+import { ActorType, IdSchema, Permission, type Person } from '@tarnfield/shared';
 import type { Response } from 'express';
 import { recordEvent, verifyChain } from '../audit/audit-log.js';
-import { CurrentPerson, Roles } from '../auth/decorators.js';
+import { CurrentPerson, Needs } from '../auth/decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { type Database, InjectDb } from '../database/database.module.js';
 import { SubmissionQueriesService } from '../submissions/submission-queries.service.js';
@@ -11,6 +11,7 @@ const MAX_SEARCH = 100;
 
 /** For regulators, internal audit and anyone asking why something was decided. */
 @Controller('records')
+@Needs(Permission.seeRecords)
 export class RecordsController {
   constructor(
     @InjectDb() private readonly db: Database,
@@ -18,8 +19,8 @@ export class RecordsController {
   ) {}
 
   @Get()
-  search(@Query('q') q = '') {
-    return this.queries.search(q.trim().slice(0, MAX_SEARCH));
+  search(@CurrentPerson() person: Person, @Query('q') q = '') {
+    return this.queries.search(person.role, q.trim().slice(0, MAX_SEARCH));
   }
 
   @Get('check')
@@ -29,13 +30,13 @@ export class RecordsController {
 
   /** Downloading a record is itself recorded. */
   @Get(':id/export')
-  @Roles(Role.compliance, Role.underwriter, Role.manager, Role.cuo, Role.board)
+  @Needs(Permission.downloadRecords)
   async export(
     @CurrentPerson() person: Person,
     @Param('id', new ZodValidationPipe(IdSchema)) id: string,
     @Res() response: Response,
   ) {
-    const full = await this.queries.fullRecord(id);
+    const full = await this.queries.fullRecord(id, person.role);
     await this.db.transaction((tx) =>
       recordEvent(tx, {
         submissionId: id,

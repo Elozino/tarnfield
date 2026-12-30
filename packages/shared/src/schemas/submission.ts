@@ -205,19 +205,28 @@ export interface SubmissionDetail extends QueueItem {
 
 export interface QueueView {
   items: QueueItem[];
+  /** Only for roles that may see how the team is doing. */
   stats: {
     firstResponseSeconds: number | null;
     decided: number;
     decisions: number;
     agreed: number;
-  };
+  } | null;
 }
+
+/** What a sample should lead to: one of the recommendations, or an email to the broker. */
+export type SampleOutcome = Action | 'ask';
 
 export interface SampleView {
   id: string;
   shows: string;
   brokerName: string;
   subject: string;
+  /** What should happen and what last did, for roles that may see recommendations. */
+  test: {
+    expected: SampleOutcome;
+    last: { outcome: SampleOutcome; seconds: number; at: string } | null;
+  } | null;
 }
 
 export interface RecordCheck {

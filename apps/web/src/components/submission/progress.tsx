@@ -1,23 +1,11 @@
 import { type PreparationStep, STEP_LABEL, stepsThrough } from '@tarnfield/shared';
 import { SHEET } from '../frame';
+import { Tick } from '../icons';
 import { LiveDot } from '../labels';
 import { After } from '../loading';
 
 /** Well past the usual time, but before the first automatic retry has run its course. */
 const LONG_MS = 60_000;
-
-const Tick = () => (
-  <svg
-    viewBox="0 0 16 16"
-    className="size-4 text-quote"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={2}
-    aria-hidden="true"
-  >
-    <path d="m3 8.5 3.2 3.2L13 5" />
-  </svg>
-);
 
 /** What the agents have done, what one is doing now, and what is left. */
 export function Progress({ step }: { step: PreparationStep }) {

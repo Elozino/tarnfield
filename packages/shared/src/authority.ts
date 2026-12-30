@@ -22,9 +22,6 @@ export const LEVEL: Record<Role, number> = {
 
 export const isDecidingRole = (role: Role): role is DecidingRole => LEVEL[role] > 0;
 
-/** Roles that can add submissions, fix details and write to brokers. */
-export const canWorkFiles = (role: Role) => role !== Role.compliance && role !== Role.board;
-
 export const rolesAbove = (role: Role): DecidingRole[] =>
   DecidingRoleSchema.options.filter((other) => LEVEL[other] > LEVEL[role]);
 

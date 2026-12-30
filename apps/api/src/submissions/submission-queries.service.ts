@@ -1,12 +1,29 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  can,
+  canSeeFile,
   DocumentKind,
+  Permission,
   type QueueItem,
   type QueueView,
+  type Role,
+  ROLE_LABEL,
   type SubmissionDetail,
   SubmissionStatus,
 } from '@tarnfield/shared';
-import { asc, count, desc, eq, ilike, inArray, notInArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { type Database, InjectDb } from '../database/database.module.js';
 import {
   agentRuns,
@@ -21,18 +38,26 @@ import {
   submissions,
 } from '../database/schema.js';
 import { SAMPLES } from '../samples/samples.js';
+import { detailFor, rowFor } from './visible-to.js';
 
 const iso = <T extends { createdAt: Date }>(row: T) => ({
   ...row,
   createdAt: row.createdAt.toISOString(),
 });
 
+const CLOSED = [SubmissionStatus.quoted, SubmissionStatus.declined];
+/** `canSeeFile`, for a whole list. */
+const visibleTo = (role: Role) =>
+  can(role, Permission.seeAllFiles)
+    ? undefined
+    : or(sql`${submissions.assignedRole} = ${role}`, inArray(submissions.status, CLOSED));
+
 /** Everything the screens and the record read. Nothing here changes anything. */
 @Injectable()
 export class SubmissionQueriesService {
   constructor(@InjectDb() private readonly db: Database) {}
 
-  private async items(rows: (typeof submissions.$inferSelect)[]): Promise<QueueItem[]> {
+  private async items(role: Role, rows: (typeof submissions.$inferSelect)[]): Promise<QueueItem[]> {
     if (!rows.length) return [];
     const latest = await this.db
       .selectDistinctOn([preparations.submissionId])
@@ -49,7 +74,7 @@ export class SubmissionQueriesService {
     );
     return rows.map((submission) => {
       const preparation = bySubmission.get(submission.id);
-      return {
+      return rowFor(role, {
         id: submission.id,
         ref: `TCI-${submission.number}`,
         insuredName: submission.insuredName,
@@ -62,21 +87,29 @@ export class SubmissionQueriesService {
         recommendation: preparation?.recommendation ?? null,
         indicativePremium: preparation?.indicativePremium ?? null,
         requiredRole: preparation?.requiredRole ?? null,
-      };
+      });
     });
   }
 
   /** Files already in approval come first, then complete ones, oldest first. */
-  async queue(): Promise<QueueView> {
+  async queue(role: Role): Promise<QueueView> {
     const rows = await this.db
       .select()
       .from(submissions)
-      .where(notInArray(submissions.status, [SubmissionStatus.quoted, SubmissionStatus.declined]))
+      .where(and(notInArray(submissions.status, CLOSED), visibleTo(role)))
       .orderBy(
         sql`case ${submissions.status} when 'in_approval' then 0 when 'ready' then 1 else 2 end`,
         asc(submissions.receivedAt),
       )
       .limit(300);
+    return {
+      items: await this.items(role, rows),
+      stats: can(role, Permission.seeResults) ? await this.results() : null,
+    };
+  }
+
+  /** How the team is doing. */
+  private async results(): Promise<QueueView['stats']> {
     const [stats] = await this.db
       .select({
         firstResponseSeconds: sql<
@@ -96,35 +129,37 @@ export class SubmissionQueriesService {
         agreed: sql<number>`count(*) filter (where ${decisions.agreed})`.mapWith(Number),
       })
       .from(decisions);
-    return {
-      items: await this.items(rows),
-      stats: { ...stats!, ...agreement! },
-    };
+    return { ...stats!, ...agreement! };
   }
 
-  async search(text: string) {
+  async search(role: Role, text: string) {
     const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
     const rows = await this.db
       .select()
       .from(submissions)
       .where(
-        text
-          ? or(
-              ilike(submissions.insuredName, like),
-              ilike(submissions.brokerName, like),
-              sql`'TCI-' || ${submissions.number} ilike ${like}`,
-            )
-          : undefined,
+        and(
+          visibleTo(role),
+          text
+            ? or(
+                ilike(submissions.insuredName, like),
+                ilike(submissions.brokerName, like),
+                sql`'TCI-' || ${submissions.number} ilike ${like}`,
+              )
+            : undefined,
+        ),
       )
       .orderBy(desc(submissions.receivedAt))
       .limit(100);
-    return this.items(rows);
+    return this.items(role, rows);
   }
 
-  async detail(id: string): Promise<SubmissionDetail> {
+  async detail(id: string, role: Role): Promise<SubmissionDetail> {
     const [submission] = await this.db.select().from(submissions).where(eq(submissions.id, id));
     if (!submission) throw new NotFoundException('There is no such submission.');
-    const [item] = await this.items([submission]);
+    if (!canSeeFile(role, submission))
+      throw new ForbiddenException(`This file has not been referred to the ${ROLE_LABEL[role]}.`);
+    const [item] = await this.items(role, [submission]);
     const [prep] = await this.db
       .select()
       .from(preparations)
@@ -157,7 +192,7 @@ export class SubmissionQueriesService {
       .select()
       .from(policyRecords)
       .where(eq(policyRecords.submissionId, id));
-    return {
+    return detailFor(role, {
       ...item!,
       brokerEmail: submission.brokerEmail,
       step: submission.step,
@@ -183,12 +218,40 @@ export class SubmissionQueriesService {
         submission.status === SubmissionStatus.needs_info &&
         !docs.some(({ kind }) => kind === DocumentKind.reply) &&
         !!SAMPLES.find(({ id: sampleId }) => sampleId === submission.sampleId)?.reply,
-    };
+    });
+  }
+
+  /** What the agents made of each sample the last time it was sent in, before anyone stepped in. */
+  async lastSampleRuns() {
+    const runs = await this.db
+      .selectDistinctOn([submissions.sampleId], {
+        sampleId: submissions.sampleId,
+        receivedAt: submissions.receivedAt,
+        preparedAt: preparations.createdAt,
+        recommendation: preparations.recommendation,
+      })
+      .from(submissions)
+      .innerJoin(
+        preparations,
+        and(eq(preparations.submissionId, submissions.id), eq(preparations.version, 1)),
+      )
+      .where(isNotNull(submissions.sampleId))
+      .orderBy(submissions.sampleId, desc(submissions.receivedAt));
+    return new Map(
+      runs.map(({ sampleId, receivedAt, preparedAt, recommendation }) => [
+        sampleId,
+        {
+          outcome: recommendation ?? ('ask' as const),
+          seconds: Math.round((preparedAt.getTime() - receivedAt.getTime()) / 1000),
+          at: preparedAt.toISOString(),
+        },
+      ]),
+    );
   }
 
   /** Everything behind one submission, for a regulator or internal audit. */
-  async fullRecord(id: string) {
-    const detail = await this.detail(id);
+  async fullRecord(id: string, role: Role) {
+    const detail = await this.detail(id, role);
     const [versions, runs, fixes, events] = await Promise.all([
       this.db
         .select()

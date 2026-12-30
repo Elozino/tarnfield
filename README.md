@@ -57,7 +57,8 @@ An underwriter decides, or refers it up ──▶ policy system, broker told, re
 ### What keeps it safe
 
 - **Only one piece of code can decide** (`decisions.service.ts`), and it needs a signed-in person with enough authority. No agent can call it.
-- **Limits are enforced on the server.** Blocked attempts are recorded.
+- **Each role sees and does only what its work needs.** One list (`permissions.ts`) sets it, the server enforces it, and the Rules page shows it. What a role may not see never leaves the server.
+- **Approval limits are enforced on the server.** Blocked attempts are recorded.
 - **Values are proven.** A value whose quote is not in the document, or whose number is not in the quote, stops the file until a person checks it.
 - **Broker documents are treated as untrusted.** A sample contains hidden instructions for the AI. Even if an agent were fooled, it still could not decide anything.
 - **Records are add-only.** The database refuses edits and deletions, and each entry is sealed to the one before it, so tampering shows. This does not stop someone with full database control from rebuilding the whole chain. For that, a copy of the latest seal should be kept somewhere else.
@@ -76,7 +77,7 @@ pnpm build
 pnpm start              # http://localhost:3000
 ```
 
-Sign in as any of the seven demo people with `DEMO_PASSWORD`. Set `AGENT_MODE=scripted` to look around without a Claude key: a fixed script stands in for the agents, and every page says so. Production refuses to start in that mode.
+Sign in as any of the seven test accounts, such as `leon@tarnfield.example`, with `DEMO_PASSWORD`. Set `AGENT_MODE=scripted` to look around without a Claude key: a fixed script stands in for the agents, and every page says so. Production refuses to start in that mode.
 
 ```bash
 pnpm check      # format, lint, types and unit tests, the same as CI
@@ -93,6 +94,7 @@ pnpm eval       # the real agents on all eight samples; needs a key and costs a 
 packages/shared        what both sides agree on, with no AI and no database
   src/schemas          request and response shapes (zod)
   src/authority.ts     who can approve what
+  src/permissions.ts   what each role can see and do
   src/checks.ts        the appetite guide
   src/grounding.ts     proving a value against its document
 apps/api/src           one folder per feature
@@ -139,31 +141,39 @@ A quote also needs at least a manager, at any premium, if a referral rule fires:
 
 **Still open:** a second limit on insured value, so a low premium cannot hide a very large possible loss. It is built, and switched off until Tarnfield sets a figure.
 
-### 3. The indicative premium
+### 3. What each role can see
+
+**Assumption:** Assistants do not see the recommendation, the checks or the premium until a file is decided. The board sees only files referred to it. Compliance reads everything and changes nothing. Managers and above see how the team is doing.
+
+**Why:** Assistants speak to brokers every day, and agents may not hint at a decision or a price, so people who write to brokers are not handed one early either. Compliance should not be able to change what it oversees.
+
+**To confirm:** Tarnfield may want assistants to see the checks, so they can learn from them. That is a one-line change.
+
+### 4. The indicative premium
 
 **Assumption:** Tarnfield's policy system prices the final quote. We use simple made-up rates by business type to estimate the premium, only to show who will need to approve it.
 
 **Effect:** The underwriter enters the real premium, and the limit is checked against that figure.
 
-### 4. Why replies are slow
+### 5. Why replies are slow
 
 **Assumption:** Three causes: too many requests at once, waiting for approval, and missing details from brokers.
 
 **Effect:** Missing details are found and asked for on arrival. Only complete submissions join the queue. Brokers can see a checklist at `/checklist`.
 
-### 5. What gets worked on first
+### 6. What gets worked on first
 
 **Assumption:** Files already in approval, then complete submissions, oldest first. Incomplete ones wait outside the queue.
 
 **Why:** Finishing work already started gets answers out sooner, and oldest first is fair and easy to explain.
 
-### 6. Declining a submission
+### 7. Declining a submission
 
 **Assumption:** The broker is told the decision, and the reason if they ask.
 
 **To confirm:** Tarnfield's compliance team should check whether any state it operates in requires a reason to be given without being asked.
 
-### 7. What the record contains
+### 8. What the record contains
 
 **Assumption:** Every decision to quote, decline or refer needs a written reason. The record holds the documents, each agent's answer with its model and prompt version, the recommendation, who decided, when and why, and whether they went against the recommendation.
 
@@ -172,7 +182,7 @@ A quote also needs at least a manager, at any premium, if a referral rule fires:
 - **Inbox:** the Inbox page takes the place of the shared mailbox.
 - **Email to brokers:** saved and shown, not sent.
 - **Policy system:** a table that receives a record when a person quotes or declines.
-- **Sign-in:** seven demo people share one password. Tarnfield would use its own staff sign-in.
+- **Sign-in:** seven test accounts, one for each role and a second underwriter, share one password. Tarnfield would use its own staff sign-in.
 
 ## Limits
 

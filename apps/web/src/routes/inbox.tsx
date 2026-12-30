@@ -1,12 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
+import type { SampleOutcome, SampleView } from '@tarnfield/shared';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON, TEXT_LINK } from '@/components/buttons';
 import { FilePicker } from '@/components/file-picker';
 import { TextField } from '@/components/form';
 import { COLUMNS, LIST, Page, Problem, SHEET } from '@/components/frame';
+import { Tick } from '@/components/icons';
 import { SamplesSkeleton } from '@/components/loading';
 import { api } from '@/lib/api';
+import { plural } from '@/lib/format';
 import { samplesQuery, useAction } from '@/lib/queries';
 import { type PickedFile, toUploads } from '@/lib/uploads';
 
@@ -20,24 +23,50 @@ function useOpenSubmission() {
   return ({ id }: Created) => void navigate(`/submissions/${id}`);
 }
 
+const OUTCOME: Record<SampleOutcome, string> = {
+  quote: 'recommend a quote',
+  decline: 'recommend a decline',
+  refer: 'recommend a referral',
+  ask: 'ask the broker for details',
+};
+
+/** What should happen, and what really did the last time. */
+const TestResult = ({ expected, last }: NonNullable<SampleView['test']>) => (
+  <span className="mt-1 block text-sm">
+    Should {OUTCOME[expected]}.{' '}
+    {last &&
+      (last.outcome === expected ? (
+        <span className="inline-flex items-center gap-1 text-quote">
+          <Tick /> It did, in {plural(last.seconds, 'second')}.
+        </span>
+      ) : (
+        <span className="text-refer">Last time it chose to {OUTCOME[last.outcome]}.</span>
+      ))}
+  </span>
+);
+
 function Samples() {
   const samples = useQuery(samplesQuery);
   const send = useAction((id: string) => api.post<Created>(`samples/${id}`), useOpenSubmission());
   return (
     <section>
-      <h2>Sample emails</h2>
+      <h2>Ready-made submissions</h2>
+      <p className="text-soft">
+        Invented, and each one tests something different. Send one in as many times as you like.
+      </p>
       <Problem error={send.error} />
       {!samples.data && <Problem error={samples.error} onRetry={samples.refetch} />}
       {samples.isPending && <SamplesSkeleton />}
       {samples.data && (
         <ul className={LIST}>
-          {samples.data.map(({ id, subject, brokerName, shows }) => (
+          {samples.data.map(({ id, subject, brokerName, shows, test }) => (
             <li key={id} className="flex items-center justify-between gap-4 px-5 py-3">
               <span>
                 <strong className="block">{subject}</strong>
-                <span className="text-sm text-soft">
+                <span className="block text-sm text-soft">
                   {brokerName}. {shows}.
                 </span>
+                {test && <TestResult {...test} />}
               </span>
               <button
                 className={SECONDARY_BUTTON}
@@ -73,7 +102,7 @@ function OwnEmail() {
         send.mutate();
       }}
     >
-      <h2>Your own email</h2>
+      <h2>Your own submission</h2>
       <p className="text-sm text-soft">
         Use invented details only.{' '}
         <Link to="/checklist" className={TEXT_LINK}>
@@ -96,7 +125,7 @@ function OwnEmail() {
 export const InboxPage = () => (
   <Page
     title="Inbox"
-    lead="This stands in for the shared mailbox. Send in a sample, or an email of your own."
+    lead="This stands in for the shared mailbox. Send in a ready-made submission, or make up your own."
   >
     <div className={COLUMNS}>
       <Samples />

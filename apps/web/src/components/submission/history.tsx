@@ -1,4 +1,4 @@
-import { ActorType, type Person, Role, type SubmissionDetail } from '@tarnfield/shared';
+import { ActorType, can, Permission, type Person, type SubmissionDetail } from '@tarnfield/shared';
 import { when } from '@/lib/format';
 import { SECONDARY_BUTTON } from '../buttons';
 import { Sheet } from '../frame';
@@ -16,7 +16,7 @@ export const History = ({
   <Sheet
     title="History"
     aside={
-      person.role !== Role.assistant && (
+      can(person.role, Permission.downloadRecords) && (
         <a className={SECONDARY_BUTTON} href={`/api/records/${id}/export`}>
           Download the full record
         </a>

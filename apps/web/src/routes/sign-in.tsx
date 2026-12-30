@@ -14,8 +14,8 @@ export function SignInPage() {
   const people = useQuery(peopleQuery);
   const [chosen, setChosen] = useState<string>();
   const [password, setPassword] = useState('');
-  const personId = chosen ?? people.data?.[0]?.id;
-  const signIn = useAction(() => api.post('session', { personId, password }));
+  const email = chosen ?? people.data?.[0]?.email ?? '';
+  const signIn = useAction(() => api.post('session', { email, password }));
 
   return (
     <main className="mx-auto grid min-h-screen max-w-260 gap-6 px-6 py-8 max-lg:content-start lg:grid-cols-[1fr_420px] lg:items-center lg:gap-16">
@@ -42,17 +42,17 @@ export function SignInPage() {
         }}
       >
         <fieldset className="mb-4">
-          <legend className="mb-2">Sign in as</legend>
+          <legend className="mb-2">Pick a test account</legend>
           {people.isPending && <PeopleSkeleton />}
           <div className="divide-y divide-rule">
-            {people.data?.map(({ id, name, role }) => (
-              <label key={id} className="flex cursor-pointer items-center gap-3 py-2">
+            {people.data?.map(({ email: address, name, role }) => (
+              <label key={address} className="flex cursor-pointer items-center gap-3 py-2">
                 <input
                   type="radio"
                   name="person"
                   className={RADIO}
-                  checked={id === personId}
-                  onChange={() => setChosen(id)}
+                  checked={address === email}
+                  onChange={() => setChosen(address)}
                 />
                 <span className="leading-tight">
                   <strong className="block">{name}</strong>
@@ -64,6 +64,13 @@ export function SignInPage() {
         </fieldset>
         {!people.data && <Problem error={people.error} onRetry={people.refetch} />}
         <TextField
+          label="Username"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={setChosen}
+        />
+        <TextField
           label="Password"
           type="password"
           autoComplete="current-password"
@@ -71,7 +78,7 @@ export function SignInPage() {
           onChange={setPassword}
         />
         <Problem error={signIn.error} />
-        <button className={PRIMARY_BUTTON} disabled={signIn.isPending || !personId}>
+        <button className={PRIMARY_BUTTON} disabled={signIn.isPending || !email}>
           Sign in
         </button>
       </form>

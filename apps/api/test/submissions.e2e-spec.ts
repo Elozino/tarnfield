@@ -49,6 +49,8 @@ let base: string;
 let db: Database;
 let worker: SubmissionsWorker;
 const model = new TestModel();
+/** Their id is their role, not their name. */
+const EMAIL_NAME: Record<string, string> = { board: 'ruth' };
 const cookies = new Map<string, string>();
 
 beforeAll(async () => {
@@ -74,7 +76,10 @@ async function call(who: string | null, method: string, path: string, body?: unk
     const r = await fetch(`${base}/api/session`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ personId: who, password: PASSWORD }),
+      body: JSON.stringify({
+        email: `${EMAIL_NAME[who] ?? who}@tarnfield.example`,
+        password: PASSWORD,
+      }),
     });
     cookies.set(who, r.headers.get('set-cookie')!.split(';')[0]!);
   }
@@ -386,7 +391,60 @@ describe('the record', () => {
   });
 });
 
+describe('what each role can see', () => {
+  const see = async (who: string, id: string) => call(who, 'GET', `submissions/${id}`);
+
+  it('hides the recommendation from an assistant until it is decided', async () => {
+    const s = await prepare('benning');
+    const { summary } = s.preparation!;
+    const before = await see('ama', s.id);
+    expect(before.body).toMatchObject({ recommendation: null, indicativePremium: null });
+    expect(before.body.preparation.facts).toEqual(s.preparation!.facts);
+    const { items } = (await call('ama', 'GET', 'submissions')).body;
+    for (const sent of [before.body, items]) {
+      expect(JSON.stringify(sent)).not.toContain(summary);
+      expect(JSON.stringify(sent)).not.toContain('Recommended');
+    }
+    await decide('leon', s, { action: 'decline', reason: 'Outside what we want this year' });
+    const after = (await see('ama', s.id)).body;
+    expect(after.decisions[0].reason).toBe('Outside what we want this year');
+    expect(JSON.stringify(after)).not.toContain(summary);
+  });
+
+  it('shows the board a file only once it is referred to the board', async () => {
+    const s = await prepare('ridgeway');
+    expect((await see('board', s.id)).status).toBe(403);
+    await decide('leon', s, { action: 'refer', referTo: 'board' });
+    expect((await see('board', s.id)).status).toBe(200);
+    const { items } = (await call('board', 'GET', 'submissions')).body;
+    expect(items.map((item: QueueItem) => item.assignedRole)).toEqual(items.map(() => 'board'));
+  });
+
+  it('keeps records and team results to the roles that need them', async () => {
+    const s = await prepare('orrin');
+    expect((await call('ama', 'GET', 'records')).status).toBe(403);
+    expect((await call('leon', 'GET', 'records')).status).toBe(200);
+    expect((await call('leon', 'GET', `records/${s.id}/export`)).status).toBe(403);
+    expect((await call('leon', 'GET', 'submissions')).body.stats).toBeNull();
+    expect((await call('victor', 'GET', 'submissions')).body.stats.decisions).toBeGreaterThan(0);
+  });
+
+  it('lets compliance read everything and change nothing', async () => {
+    const s = await prepare('orrin');
+    expect((await see('imran', s.id)).body.recommendation).toBe('quote');
+    expect((await call('imran', 'POST', 'samples/orrin')).status).toBe(403);
+    expect((await call('imran', 'POST', `submissions/${s.id}/retry`)).status).toBe(403);
+  });
+});
+
 describe('access and rules', () => {
+  it('needs both the right email and the right password', async () => {
+    const signIn = async (email: string, password?: string) =>
+      (await call(null, 'POST', 'session', { email, password })).status;
+    expect(await signIn('leon@tarnfield.example', 'wrong-password')).toBe(401);
+    expect(await signIn('nobody@tarnfield.example', PASSWORD)).toBe(401);
+    expect(await signIn(' Leon@Tarnfield.example ', PASSWORD)).toBe(204);
+  });
   it('shows nothing without signing in, and rejects a forged session', async () => {
     for (const p of ['submissions', 'records', 'rules', 'samples', 'records/check'])
       expect((await call(null, 'GET', p)).status, p).toBe(401);

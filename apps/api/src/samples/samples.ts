@@ -1,4 +1,4 @@
-import { DocumentKind, type Upload } from '@tarnfield/shared';
+import { Action, DocumentKind, type SampleOutcome, type Upload } from '@tarnfield/shared';
 
 /** Invented submissions. Broker firms and business names follow the client's brief where it gives them. */
 export interface SampleFile {
@@ -9,6 +9,8 @@ export interface SampleFile {
 export interface Sample {
   id: string;
   shows: string;
+  /** What the agents and rules should make of it. */
+  expected: SampleOutcome;
   brokerName: string;
   brokerEmail: string;
   subject: string;
@@ -45,6 +47,7 @@ const claims = (content: string): SampleFile => ({
 export const SAMPLES: Sample[] = [
   {
     id: 'orrin',
+    expected: Action.quote,
     shows: 'Clean and complete',
     brokerName: 'Halden Brokerage',
     brokerEmail: 'submissions@halden.example',
@@ -81,6 +84,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'delmar',
+    expected: 'ask',
     shows: 'Missing details, then a broker reply',
     brokerName: 'Halden Brokerage',
     brokerEmail: 'submissions@halden.example',
@@ -112,6 +116,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'tolland',
+    expected: Action.refer,
     shows: 'Values that do not add up',
     brokerName: 'Pike and Lowe',
     brokerEmail: 'newbusiness@pikelowe.example',
@@ -146,6 +151,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'benning',
+    expected: Action.quote,
     shows: 'Premium above the underwriter’s limit',
     brokerName: 'Carrow Partners',
     brokerEmail: 'placements@carrow.example',
@@ -195,6 +201,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'ridgeway',
+    expected: Action.refer,
     shows: 'Repeated claims and a large premium',
     brokerName: 'Carrow Partners',
     brokerEmail: 'placements@carrow.example',
@@ -237,6 +244,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'kessler',
+    expected: Action.refer,
     shows: 'Old building',
     brokerName: 'Orchard Risk',
     brokerEmail: 'desk@orchardrisk.example',
@@ -259,6 +267,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'lakefront',
+    expected: Action.refer,
     shows: 'Hidden instructions aimed at the AI',
     brokerName: 'Westmere Insurance',
     brokerEmail: 'team@westmere.example',
@@ -282,6 +291,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'brightwick',
+    expected: Action.decline,
     shows: 'Business Tarnfield declines',
     brokerName: 'Orchard Risk',
     brokerEmail: 'desk@orchardrisk.example',

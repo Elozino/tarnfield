@@ -11,18 +11,16 @@ import {
   type EmailBrokerInput,
   EmailBrokerSchema,
   IdSchema,
+  Permission,
   type Person,
-  Role,
 } from '@tarnfield/shared';
-import { CurrentPerson, Roles } from '../auth/decorators.js';
+import { CurrentPerson, Needs } from '../auth/decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { DecisionsService } from './decisions.service.js';
 import { readUpload } from './read-upload.js';
 import { SubmissionQueriesService } from './submission-queries.service.js';
 import { SubmissionsService } from './submissions.service.js';
 
-/** The roles that prepare files, as opposed to only reading them (`canWorkFiles`). */
-const FILE_WORKERS = [Role.assistant, Role.underwriter, Role.manager, Role.cuo];
 const SubmissionId = () => Param('id', new ZodValidationPipe(IdSchema));
 const addedBy = (person: Person) => `Added by ${person.name}`;
 
@@ -35,17 +33,17 @@ export class SubmissionsController {
   ) {}
 
   @Get()
-  queue() {
-    return this.queries.queue();
+  queue(@CurrentPerson() person: Person) {
+    return this.queries.queue(person.role);
   }
 
   @Get(':id')
-  detail(@SubmissionId() id: string) {
-    return this.queries.detail(id);
+  detail(@CurrentPerson() person: Person, @SubmissionId() id: string) {
+    return this.queries.detail(id, person.role);
   }
 
   @Post()
-  @Roles(...FILE_WORKERS)
+  @Needs(Permission.workFiles)
   async create(
     @CurrentPerson() person: Person,
     @Body(new ZodValidationPipe(CreateSubmissionSchema)) body: CreateSubmissionInput,
@@ -56,7 +54,7 @@ export class SubmissionsController {
 
   @Post(':id/replies')
   @HttpCode(204)
-  @Roles(...FILE_WORKERS)
+  @Needs(Permission.workFiles)
   async reply(
     @CurrentPerson() person: Person,
     @SubmissionId() id: string,
@@ -68,7 +66,7 @@ export class SubmissionsController {
 
   @Post(':id/corrections')
   @HttpCode(204)
-  @Roles(...FILE_WORKERS)
+  @Needs(Permission.workFiles)
   correct(
     @CurrentPerson() person: Person,
     @SubmissionId() id: string,
@@ -79,7 +77,7 @@ export class SubmissionsController {
 
   @Post(':id/emails')
   @HttpCode(204)
-  @Roles(...FILE_WORKERS)
+  @Needs(Permission.workFiles)
   email(
     @CurrentPerson() person: Person,
     @SubmissionId() id: string,
@@ -90,7 +88,7 @@ export class SubmissionsController {
 
   @Post(':id/retry')
   @HttpCode(204)
-  @Roles(...FILE_WORKERS)
+  @Needs(Permission.workFiles)
   retry(@CurrentPerson() person: Person, @SubmissionId() id: string) {
     return this.submissions.retry(person, id);
   }
