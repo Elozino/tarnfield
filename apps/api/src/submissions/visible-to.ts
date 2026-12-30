@@ -19,7 +19,6 @@ export function rowFor(role: Role, item: QueueItem): QueueItem {
   return {
     ...item,
     recommendation: null,
-    indicativePremium: null,
     requiredRole: null,
     headline: isAdvice ? withoutAdvice(item) : item.headline,
   };
@@ -45,7 +44,6 @@ export function detailFor(role: Role, detail: SubmissionDetail): SubmissionDetai
       ...detail.preparation,
       agentRecommendation: null,
       recommendation: null,
-      indicativePremium: null,
       requiredRole: null,
       summary: '',
       reasons: [],

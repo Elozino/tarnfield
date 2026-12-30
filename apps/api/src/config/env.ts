@@ -11,7 +11,7 @@ const EnvSchema = z
     PORT: z.coerce.number().int().default(3000),
     DATABASE_URL: z.string().min(1),
     SESSION_SECRET: z.string().min(32),
-    /** Shared by the seven demo accounts. */
+    /** Shared by the six test accounts. */
     DEMO_PASSWORD: z.string().min(10),
     ANTHROPIC_API_KEY: z.string().optional(),
     ANTHROPIC_MODEL: z.string().default('claude-sonnet-5-6'),

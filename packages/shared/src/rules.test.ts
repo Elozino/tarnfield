@@ -3,18 +3,19 @@ import {
   followsAdvice,
   assembleFacts,
   boundRecommendation,
+  buildingTypeOf,
   cleanValue,
   DEFAULT_RULES,
   type Extraction,
   findGaps,
-  indicativePremium,
+  isException,
   mustRefer,
   numbersIn,
   quoteIsIn,
-  roleForPremium,
   roleForQuote,
   RulesSchema,
   runChecks,
+  stateOf,
 } from './index.js';
 
 const today = new Date('2026-12-30T00:00:00Z');
@@ -25,47 +26,51 @@ const doc = (content: string, id = 'd1', createdAt = '2026-12-30T09:00:00.000Z')
 });
 
 describe('approval ladder', () => {
+  const quoteFor = (insuredValue: number, isException = false) =>
+    roleForQuote({ insuredValue, isException }, DEFAULT_RULES);
+
   it.each([
     [1, 'underwriter'],
-    [100_000, 'underwriter'],
-    [100_000.01, 'manager'],
-    [250_000, 'manager'],
-    [250_001, 'cuo'],
-    [5_000_000, 'cuo'],
-    [5_000_001, 'board'],
-  ])('$%d needs %s', (premium, role) => expect(roleForPremium(premium, DEFAULT_RULES)).toBe(role));
+    [10_000_000, 'underwriter'],
+    [10_000_001, 'senior'],
+    [50_000_000, 'senior'],
+    [50_000_001, 'cuo'],
+  ])('$%d of insured value needs the %s', (value, role) => expect(quoteFor(value)).toBe(role));
 
-  it('raises a small quote to a manager when a referral rule fired', () => {
-    expect(roleForQuote({ premium: 10, insuredValue: 1, mustRefer: true }, DEFAULT_RULES)).toBe(
-      'manager',
-    );
+  it('takes an exception to a senior underwriter, whatever its size', () => {
+    expect(quoteFor(1, true)).toBe('senior');
   });
-  it('never lowers a level because of a referral', () => {
-    expect(
-      roleForQuote({ premium: 300_000, insuredValue: 1, mustRefer: true }, DEFAULT_RULES),
-    ).toBe('cuo');
+  it('never lowers a level because of an exception', () => {
+    expect(quoteFor(60_000_000, true)).toBe('cuo');
   });
-  it('applies the insured value limit only when it is set', () => {
-    const q = { premium: 10, insuredValue: 60e6, mustRefer: false };
-    expect(roleForQuote(q, DEFAULT_RULES)).toBe('underwriter');
-    expect(roleForQuote(q, { ...DEFAULT_RULES, insuredValueLimit: 50e6 })).toBe('manager');
+  it('refuses limits that are out of order, and a guide with a type missing', () => {
+    const isValid = (rules: object) =>
+      RulesSchema.safeParse({ ...DEFAULT_RULES, ...rules }).success;
+    expect(isValid({})).toBe(true);
+    expect(isValid({ insuredValueLimits: { underwriter: 2, senior: 1 } })).toBe(false);
+    expect(isValid({ buildingTypes: DEFAULT_RULES.buildingTypes.slice(1) })).toBe(false);
   });
-  it('refuses limits that are out of order', () => {
-    const bad = {
-      ...DEFAULT_RULES,
-      premiumLimits: { underwriter: 300_000, manager: 250_000, cuo: 5e6 },
-    };
-    expect(RulesSchema.safeParse(bad).success).toBe(false);
-    expect(RulesSchema.safeParse(DEFAULT_RULES).success).toBe(true);
-  });
-  it('works out the indicative premium', () => {
-    expect(
-      indicativePremium(
-        { classId: 'printing', insuredValue: 18.4e6, revenue: 12e6 },
-        DEFAULT_RULES,
-      ),
-    ).toBe(70_800);
-  });
+});
+
+describe('reading an address and a construction type', () => {
+  it.each([
+    ['410 Harbor Rd, Des Moines, IA', 'IA'],
+    ['77 Depot St, Omaha, NE 68102', 'NE'],
+    ['1 Coal St, Charleston, West Virginia 25301', 'WV'],
+    ['9 Mill Ln, Akron, Ohio', 'OH'],
+    ['100 Washington Ave', null],
+    ['Unit 4, Somewhere, ZZ', null],
+  ])('%s is in %s', (address, state) => expect(stateOf(address)).toBe(state));
+
+  it.each([
+    ['Steel frame', 'steel'],
+    ['Insulated steel panel', 'steel'],
+    ['Reinforced concrete', 'concrete'],
+    ['Wood joisted masonry', 'wood'],
+    ['Brick and block', 'masonry'],
+    ['Frame', 'wood'],
+    ['To be confirmed', null],
+  ])('%s is %s', (words, type) => expect(buildingTypeOf(words)).toBe(type));
 });
 
 describe('proving facts against documents', () => {
@@ -131,7 +136,10 @@ describe('proving facts against documents', () => {
 });
 
 describe('appetite checks', () => {
-  const facts = (over: Partial<Extraction> = {}) =>
+  const facts = (
+    over: Partial<Extraction> = {},
+    { address = '1 High St, Akron, OH', construction = 'Masonry' } = {},
+  ) =>
     assembleFacts(
       {
         facts: [],
@@ -141,6 +149,8 @@ describe('appetite checks', () => {
             facts: [
               { field: 'insuredValue', value: '1000000', documentId: 'd1', quote: '1000000' },
               { field: 'yearBuilt', value: '1976', documentId: 'd1', quote: '1976' },
+              { field: 'address', value: address, documentId: 'd1', quote: '1976' },
+              { field: 'construction', value: construction, documentId: 'd1', quote: '1976' },
             ],
           },
         ],
@@ -167,6 +177,19 @@ describe('appetite checks', () => {
     const loss = { date: 'unclear', kind: 'Fire', amount: '1', documentId: 'd1', quote: '1976' };
     expect(result('claims', facts({ losses: [loss, loss] }))).toBe('refer');
   });
+  it('refers a state or a building type outside the guide', () => {
+    expect(result('states')).toBe('pass');
+    expect(result('states', facts({}, { address: '5 Bay St, Tampa, FL' }))).toBe('refer');
+    expect(result('states', facts({}, { address: '5 Bay St' }))).toBe('unknown');
+    expect(result('buildingTypes')).toBe('pass');
+    expect(result('buildingTypes', facts({}, { construction: 'Wood frame' }))).toBe('refer');
+    expect(result('buildingTypes', facts({}, { construction: 'Mixed' }))).toBe('unknown');
+  });
+  it('treats a business we decline as an exception, so an underwriter cannot quote it', () => {
+    const declined = facts({ businessClass: 'explosives' });
+    expect(isException(runChecks(declined, [], DEFAULT_RULES, today))).toBe(true);
+    expect(isException(runChecks(facts(), [], DEFAULT_RULES, today))).toBe(false);
+  });
   it('says unknown, not pass, when there are no financials', () =>
     expect(result('financials')).toBe('unknown'));
   it('lets the agent be more careful than the rules, never less', () => {
@@ -188,13 +211,13 @@ describe('appetite checks', () => {
 });
 
 describe('agreeing with the recommendation', () => {
-  const quote = { recommendation: 'quote', requiredRole: 'manager' } as const;
-  const refer = { recommendation: 'refer', requiredRole: 'manager' } as const;
+  const quote = { recommendation: 'quote', requiredRole: 'senior' } as const;
+  const refer = { recommendation: 'refer', requiredRole: 'senior' } as const;
   it.each([
     ['refer', 'underwriter', quote, true],
-    ['refer', 'manager', quote, false],
-    ['decline', 'manager', quote, false],
-    ['quote', 'manager', refer, true],
+    ['refer', 'senior', quote, false],
+    ['decline', 'senior', quote, false],
+    ['quote', 'senior', refer, true],
     ['decline', 'underwriter', refer, false],
   ] as const)('%s by the %s', (action, role, advice, agrees) =>
     expect(followsAdvice({ action, role }, advice)).toBe(agrees),

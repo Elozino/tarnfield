@@ -21,13 +21,13 @@ export function FilePicker({
 
   return (
     <>
-      <Field label="Files" hint="PDF, TXT or CSV, up to 8.">
+      <Field label="Files" hint="PDF, Excel, CSV or text, up to 8.">
         {(id) => (
           <input
             id={id}
             type="file"
             multiple
-            accept=".pdf,.txt,.csv,.md"
+            accept=".pdf,.xlsx,.csv,.txt,.md"
             className="w-full file:mr-3 file:min-h-10 file:cursor-pointer file:rounded-btn file:border file:border-solid file:border-control file:bg-sheet file:px-4"
             onChange={(e) => {
               add(e.target.files);

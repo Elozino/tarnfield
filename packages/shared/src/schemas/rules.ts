@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { STATE_NAMES } from '../states.js';
 import { ReasonSchema } from './common.js';
 
 export const BusinessClassSchema = z.enum([
@@ -25,67 +26,85 @@ export type Appetite = z.infer<typeof AppetiteSchema>;
 
 const money = z.number().positive().max(1_000_000_000);
 
+export const BuildingTypeSchema = z.enum(['steel', 'concrete', 'masonry', 'wood']);
+export const BuildingType = BuildingTypeSchema.enum;
+export type BuildingType = z.infer<typeof BuildingTypeSchema>;
+
+export const StateSchema = z.string().regex(/^[A-Z]{2}$/);
+
+/** The appetite guide and the approval limits. Tarnfield updates its guide every quarter. */
 export const RulesSchema = z
   .object({
     classes: z.array(
-      z.object({
-        id: BusinessClassSchema,
-        label: z.string().min(1),
-        appetite: AppetiteSchema,
-        /** Stand-in rates, used only for the indicative premium. */
-        propertyRatePer100: z.number().min(0).max(100),
-        liabilityRatePer1000: z.number().min(0).max(100),
-      }),
+      z.object({ id: BusinessClassSchema, label: z.string().min(1), appetite: AppetiteSchema }),
     ),
+    buildingTypes: z.array(
+      z.object({ id: BuildingTypeSchema, label: z.string().min(1), isAccepted: z.boolean() }),
+    ),
+    /** States where Tarnfield accepts buildings. */
+    states: z.array(StateSchema).min(1, 'Accept at least one state.'),
     maxBuildingAgeYears: z.number().int().min(1).max(300),
     repeatedClaimsCount: z.number().int().min(1).max(50),
     claimsWindowYears: z.number().int().min(1).max(20),
     valueMismatchPercent: z.number().min(0).max(50),
-    /** The most annual premium each role can approve. The board has no limit. */
-    premiumLimits: z.object({ underwriter: money, manager: money, cuo: money }),
-    /** Optional second limit, on what the property is worth. Off when null. */
-    insuredValueLimit: money.nullable(),
+    /** The most total insured value each role can quote. The chief has no limit. */
+    insuredValueLimits: z.object({ underwriter: money, senior: money }),
   })
-  .refine(({ premiumLimits: l }) => l.underwriter < l.manager && l.manager < l.cuo, {
-    message: 'Each premium limit must be higher than the one before it.',
-    path: ['premiumLimits'],
+  .refine(({ insuredValueLimits: { underwriter, senior } }) => underwriter < senior, {
+    message: 'The senior underwriter’s limit must be higher than the underwriter’s.',
+    path: ['insuredValueLimits'],
   })
-  .refine((r) => new Set(r.classes.map((c) => c.id)).size === BusinessClassSchema.options.length, {
+  .refine(({ classes }) => hasEach(classes, BusinessClassSchema.options), {
     message: 'Every business type must appear once.',
     path: ['classes'],
+  })
+  .refine(({ buildingTypes }) => hasEach(buildingTypes, BuildingTypeSchema.options), {
+    message: 'Every building type must appear once.',
+    path: ['buildingTypes'],
   });
 export type Rules = z.infer<typeof RulesSchema>;
 
-const cls = (id: BusinessClass, label: string, appetite: Appetite, p: number, l: number) => ({
+const hasEach = (rows: { id: string }[], ids: readonly string[]) =>
+  rows.length === ids.length && new Set(rows.map(({ id }) => id)).size === ids.length;
+
+const business = (id: BusinessClass, label: string, appetite: Appetite) => ({
   id,
   label,
   appetite,
-  propertyRatePer100: p,
-  liabilityRatePer1000: l,
 });
 
+/** The approval limits come from the client. The rest is our stand-in for its 22-page guide. */
 export const DEFAULT_RULES: Rules = {
   classes: [
-    cls('office', 'Offices', 'wanted', 0.12, 0.6),
-    cls('retail', 'Retail', 'wanted', 0.18, 1.2),
-    cls('warehouse', 'Warehousing and distribution', 'wanted', 0.2, 0.9),
-    cls('self_storage', 'Self storage', 'wanted', 0.15, 0.8),
-    cls('light_manufacturing', 'Light manufacturing', 'wanted', 0.28, 1.4),
-    cls('printing', 'Commercial printing', 'wanted', 0.3, 1.3),
-    cls('machine_shop', 'Machine shops', 'wanted', 0.3, 1.8),
-    cls('cold_storage', 'Cold storage', 'wanted', 0.32, 1.1),
-    cls('hospitality', 'Hotels', 'wanted', 0.24, 2.2),
-    cls('food_processing', 'Food processing', 'wanted', 0.38, 2.0),
-    cls('explosives', 'Explosives and fireworks', 'declined', 2, 12),
-    cls('chemical_manufacturing', 'Chemical manufacturing', 'declined', 1.2, 8),
-    cls('unknown', 'Not in the guide', 'borderline', 0.4, 2.5),
+    business('office', 'Offices', 'wanted'),
+    business('retail', 'Retail', 'wanted'),
+    business('warehouse', 'Warehousing and distribution', 'wanted'),
+    business('self_storage', 'Self storage', 'wanted'),
+    business('light_manufacturing', 'Light manufacturing', 'wanted'),
+    business('printing', 'Commercial printing', 'wanted'),
+    business('machine_shop', 'Machine shops', 'wanted'),
+    business('cold_storage', 'Cold storage', 'wanted'),
+    business('hospitality', 'Hotels', 'wanted'),
+    business('food_processing', 'Food processing', 'wanted'),
+    business('explosives', 'Explosives and fireworks', 'declined'),
+    business('chemical_manufacturing', 'Chemical manufacturing', 'declined'),
+    business('unknown', 'Not in the guide', 'borderline'),
   ],
+  buildingTypes: [
+    { id: 'steel', label: 'Steel', isAccepted: true },
+    { id: 'concrete', label: 'Concrete', isAccepted: true },
+    { id: 'masonry', label: 'Masonry', isAccepted: true },
+    { id: 'wood', label: 'Wood frame', isAccepted: false },
+  ],
+  // Every state but those with the most wind and wildfire losses, and the two far away.
+  states: Object.keys(STATE_NAMES).filter(
+    (state) => !['AK', 'CA', 'FL', 'HI', 'LA'].includes(state),
+  ),
   maxBuildingAgeYears: 50,
   repeatedClaimsCount: 2,
   claimsWindowYears: 5,
   valueMismatchPercent: 1,
-  premiumLimits: { underwriter: 100_000, manager: 250_000, cuo: 5_000_000 },
-  insuredValueLimit: null,
+  insuredValueLimits: { underwriter: 10_000_000, senior: 50_000_000 },
 };
 
 /** `basedOn` is the version being edited, so two people cannot overwrite each other. */

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
 import {
   type AddReplyInput,
   AddReplySchema,
@@ -14,7 +14,9 @@ import {
   Permission,
   type Person,
 } from '@tarnfield/shared';
+import type { Response } from 'express';
 import { CurrentPerson, Needs } from '../auth/decorators.js';
+import { sendFile } from '../common/send-file.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { DecisionsService } from './decisions.service.js';
 import { readUpload } from './read-upload.js';
@@ -40,6 +42,16 @@ export class SubmissionsController {
   @Get(':id')
   detail(@CurrentPerson() person: Person, @SubmissionId() id: string) {
     return this.queries.detail(id, person.role);
+  }
+
+  /** The file itself, as the broker sent it. */
+  @Get(':id/documents/:documentId')
+  async original(
+    @SubmissionId() id: string,
+    @Param('documentId', new ZodValidationPipe(IdSchema)) documentId: string,
+    @Res() response: Response,
+  ) {
+    sendFile(response, await this.queries.originalFile(id, documentId));
   }
 
   @Post()

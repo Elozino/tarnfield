@@ -18,16 +18,16 @@ type Message = SubmissionDetail['messages'][number];
 
 function Compose({
   submission,
-  held,
+  draft,
   onClose,
 }: {
   submission: SubmissionDetail;
-  /** An agent's email that broke a rule, for a person to fix and send. */
-  held: Message | undefined;
+  /** What an agent wrote, for a person to read, change if needed and send. */
+  draft: Message | undefined;
   onClose: () => void;
 }) {
-  const [subject, setSubject] = useState(held?.subject ?? `${submission.insuredName}: a question`);
-  const [body, setBody] = useState(held?.body ?? '');
+  const [subject, setSubject] = useState(draft?.subject ?? `${submission.insuredName}: a question`);
+  const [body, setBody] = useState(draft?.body ?? '');
   const send = useAction(
     () => api.post(`submissions/${submission.id}/emails`, { subject, body }),
     onClose,
@@ -39,11 +39,13 @@ function Compose({
         send.mutate();
       }}
     >
-      {held && (
-        <Notice>
-          The Broker agent’s email was held. {held.heldReason} Read it, fix it, then send it.
-        </Notice>
+      {draft && (
+        <p>
+          The Broker agent wrote this. Read it and change what you like. It goes only if you send
+          it.
+        </p>
       )}
+      {draft?.warning && <Notice>Check this first. {draft.warning}</Notice>}
       <dl className="mb-4">
         <dt className="font-medium">To</dt>
         <dd>
@@ -58,9 +60,9 @@ function Compose({
       <Problem error={send.error} />
       <div className="flex gap-2">
         <button className={PRIMARY_BUTTON} disabled={send.isPending}>
-          Send email
+          {draft ? 'Approve and send' : 'Send email'}
         </button>
-        {!held && (
+        {!draft && (
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
             Cancel
           </button>
@@ -124,12 +126,12 @@ export function BrokerEmails({
   const { status, messages } = submission;
   const [isWriting, setIsWriting] = useState(false);
   const sent = messages.filter((message) => message.status === MessageStatus.sent);
-  const held =
+  const draft =
     status === SubmissionStatus.needs_check
-      ? messages.findLast((message) => message.status === MessageStatus.held)
+      ? messages.findLast((message) => message.status === MessageStatus.draft)
       : undefined;
   const canWrite = canWork && !isClosed(status) && status !== SubmissionStatus.preparing;
-  const isOpen = canWrite && (isWriting || held !== undefined);
+  const isOpen = canWrite && (isWriting || draft !== undefined);
 
   return (
     <Sheet
@@ -157,9 +159,9 @@ export function BrokerEmails({
       ))}
       {isOpen && (
         <Compose
-          key={held?.id}
+          key={draft?.id}
           submission={submission}
-          held={held}
+          draft={draft}
           onClose={() => setIsWriting(false)}
         />
       )}

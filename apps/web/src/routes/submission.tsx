@@ -25,7 +25,7 @@ import { History } from '@/components/submission/history';
 import { Progress } from '@/components/submission/progress';
 import type { Passage, Source } from '@/components/submission/source';
 import { api } from '@/lib/api';
-import { usd, when } from '@/lib/format';
+import { day, usd, when } from '@/lib/format';
 import { submissionQuery, useAction } from '@/lib/queries';
 
 const Heading = ({ submission }: { submission: SubmissionDetail }) => (
@@ -34,7 +34,10 @@ const Heading = ({ submission }: { submission: SubmissionDetail }) => (
     <p className="mb-1 text-soft">
       {submission.ref} from {submission.brokerName}, received {when(submission.receivedAt)}
     </p>
-    <p className="mb-1 text-soft wrap-anywhere">{submission.brokerEmail}</p>
+    <p className="mb-1 text-soft wrap-anywhere">
+      {submission.brokerEmail}
+      {submission.startDate && `. Cover starts ${day(submission.startDate)}`}
+    </p>
     <StatusText
       status={submission.status}
       after={
@@ -157,6 +160,7 @@ export function SubmissionPage({ person }: { person: Person }) {
         <History submission={submission} person={person} />
       </div>
       <Documents
+        submissionId={submission.id}
         documents={submission.documents}
         openId={openId}
         passage={passage}

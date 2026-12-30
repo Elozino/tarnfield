@@ -26,13 +26,16 @@ import { eq } from 'drizzle-orm';
 import { type Database, InjectDb, type Transaction } from '../database/database.module.js';
 import { corrections, documents, messages, submissions } from '../database/schema.js';
 import { recordEvent } from '../audit/audit-log.js';
-import { type Sample, SAMPLES } from '../samples/samples.js';
+import { type Sample, SAMPLES, sampleUploads } from '../samples/samples.js';
 import { enqueue } from './job-queue.js';
+import { readUpload } from './read-upload.js';
 
 export interface IncomingFile {
   kind: DocumentKind;
   name: string;
   content: string;
+  original: Buffer;
+  mimeType: string;
 }
 /** An email as it reaches the shared inbox, with its files already read as text. */
 export interface Incoming {
@@ -84,8 +87,9 @@ export class SubmissionsService {
     });
   }
 
-  receiveSample(sample: Sample, actor: string) {
-    return this.receive({ ...sample, sampleId: sample.id }, actor);
+  async receiveSample({ id, ...email }: Sample, actor: string) {
+    const files = await Promise.all((await sampleUploads(id)).map(readUpload));
+    return this.receive({ ...email, files, sampleId: id }, actor);
   }
 
   private async addDocuments(
@@ -97,23 +101,39 @@ export class SubmissionsService {
   ) {
     const start = Date.now();
     await tx.insert(documents).values(
-      [{ kind, name, content: input.body }, ...input.files].map((file, i) => ({
-        submissionId,
-        kind: file.kind,
-        name: file.name,
-        content: file.content,
-        sha256: createHash('sha256').update(file.content).digest('hex'),
-        createdAt: new Date(start + i),
-      })),
+      [{ kind, name, content: input.body, original: null, mimeType: null }, ...input.files].map(
+        (file, i) => ({
+          submissionId,
+          kind: file.kind,
+          name: file.name,
+          content: file.content,
+          original: file.original,
+          mimeType: file.mimeType,
+          // Of what was sent, so anyone can check the copy they were given.
+          sha256: createHash('sha256')
+            .update(file.original ?? file.content)
+            .digest('hex'),
+          createdAt: new Date(start + i),
+        }),
+      ),
     );
   }
 
-  async reply(submissionId: string, input: Pick<Incoming, 'body' | 'files'> | null, actor: string) {
+  /** The reply that comes with a sample, for whoever plays the broker. */
+  async replyWithSample(submissionId: string, actor: string) {
+    const [submission] = await this.db
+      .select({ sampleId: submissions.sampleId })
+      .from(submissions)
+      .where(eq(submissions.id, submissionId));
+    const body = SAMPLES.find(({ id }) => id === submission?.sampleId)?.reply;
+    if (!body) throw new BadRequestException('There is no sample reply for this submission.');
+    await this.reply(submissionId, { body, files: [] }, actor);
+  }
+
+  async reply(submissionId: string, content: Pick<Incoming, 'body' | 'files'>, actor: string) {
     await this.db.transaction(async (tx) => {
       const submission = await this.lock(tx, submissionId);
       if (isClosed(submission.status)) throw new ConflictException('This submission is closed.');
-      const content = input ?? SAMPLES.find((sample) => sample.id === submission.sampleId)?.reply;
-      if (!content) throw new BadRequestException('There is no sample reply for this submission.');
       await this.addDocuments(
         tx,
         submissionId,
@@ -166,7 +186,7 @@ export class SubmissionsService {
     });
   }
 
-  /** A person writes to the broker, or sends an agent's held email after reading it. */
+  /** Nothing goes to a broker by itself: a person writes the email, or reads an agent’s and sends it. */
   async writeToBroker(person: Person, submissionId: string, email: EmailBrokerInput) {
     await this.db.transaction(async (tx) => {
       const submission = await this.lock(tx, submissionId);

@@ -5,22 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1798627996797,
+      "when": 1798634878483,
       "tag": "0000_init",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1798627997458,
+      "when": 1798634879239,
       "tag": "0001_records_cannot_change",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1798632979588,
-      "tag": "0002_agent_steps_and_reuse",
       "breakpoints": true
     }
   ]

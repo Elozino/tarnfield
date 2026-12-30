@@ -1,0 +1,179 @@
+"""Makes the sample brokers' files: real PDFs and spreadsheets, with invented businesses.
+
+Run from the repo root after changing anything here:  python3 tools/samples/make_samples.py
+Needs: pip install reportlab openpyxl
+"""
+
+from datetime import date
+from pathlib import Path
+from shutil import rmtree
+
+from openpyxl import Workbook
+from openpyxl.styles import Font
+from reportlab.lib.colors import HexColor
+from reportlab.lib.pagesizes import LETTER
+from reportlab.pdfgen.canvas import Canvas
+
+OUT = Path("apps/api/samples")
+LEFT = 64
+
+NONE = "No claims in the last five years."
+
+
+def pdf(path: Path, broker: str, title: str, lines: list[str]) -> None:
+    page = Canvas(str(path), pagesize=LETTER, invariant=1)
+    page.setTitle(title)
+    page.setFont("Helvetica", 10)
+    page.setFillColor(HexColor("#6b675f"))
+    page.drawString(LEFT, 730, broker)
+    page.setFillColor(HexColor("#1f2022"))
+    page.setFont("Helvetica-Bold", 15)
+    page.drawString(LEFT, 696, title)
+    y = 660
+    for line in lines:
+        page.setFont("Helvetica", 11)
+        page.drawString(LEFT, y, line)
+        page.setStrokeColor(HexColor("#e3e1de"))
+        page.line(LEFT, y - 8, 548, y - 8)
+        y -= 27
+    page.save()
+
+
+def sheet(path: Path, title: str, heading: list[str], rows: list[list], total=None) -> None:
+    book = Workbook()
+    book.properties.creator = "Tarnfield samples"
+    page = book.active
+    page.title = title
+    page.append(heading)
+    for cell in page[1]:
+        cell.font = Font(bold=True)
+    for row in rows:
+        page.append(row)
+    if total is not None:
+        page.append(["Total insured value", total])
+    for column, width in zip("ABCDEF", [22, 38, 18, 14, 26, 14]):
+        page.column_dimensions[column].width = width
+    for row in page.iter_rows(min_row=2):
+        for cell in row:
+            if isinstance(cell.value, int) and cell.value > 3000:
+                cell.number_format = "$#,##0"
+    book.save(path)
+
+
+def sample(name, broker, application, locations, total, claims) -> None:
+    folder = OUT / name
+    folder.mkdir(parents=True)
+    pdf(
+        folder / "Application form.pdf",
+        broker,
+        "Commercial property and general liability application",
+        [f"{label}: {value}" for label, value in application.items()],
+    )
+    sheet(
+        folder / "Locations and values.xlsx",
+        "Locations",
+        ["Location", "Address", "Insured value", "Year built", "Construction", "Sprinklers"],
+        locations,
+        total,
+    )
+    if claims == NONE:
+        pdf(folder / "Claims history.pdf", broker, "Claims history, last five years", [claims])
+    else:
+        sheet(folder / "Claims history.xlsx", "Claims", ["Date", "Type", "Paid"], claims)
+
+
+def application(name, operations, start, revenue, years, trend=None, **more) -> dict:
+    form = {
+        "Business name": name,
+        "Description of operations": operations,
+        "Requested start date": start,
+        "Annual revenue": revenue,
+        "Years in business": years,
+        **{label.replace("_", " "): value for label, value in more.items()},
+    }
+    if trend:
+        form["Financial trend"] = trend
+    return form
+
+
+if OUT.exists():
+    rmtree(OUT)
+
+sample(
+    "orrin", "Halden Brokerage",
+    application("Orrin Cold Storage", "Refrigerated warehousing for grocery distributors",
+                "2027-03-15", "$9,400,000", 22, "growing",
+                Revenue_2024="$8,300,000", Revenue_2025="$8,900,000", Revenue_2026="$9,400,000"),
+    [["Des Moines", "410 Harbor Rd, Des Moines, IA", 5_200_000, 2009, "Insulated steel panel", "Yes"],
+     ["Omaha", "77 Depot St, Omaha, NE", 3_900_000, 2014, "Insulated steel panel", "Yes"]],
+    9_100_000, NONE,
+)
+sample(
+    "delmar", "Halden Brokerage",
+    application("Delmar Print Works", "Commercial printing of packaging and catalogs",
+                "2027-03-01", "$12,000,000", 31, "steady"),
+    [["Dayton", "1200 Foundry Ave, Dayton, OH", 3_200_000, None, "Masonry", "Yes"],
+     ["Toledo", "85 Canal St, Toledo, OH", 2_900_000, None, "Masonry", "Yes"],
+     ["Akron", "9 Mill Ln, Akron, OH", 2_300_000, None, "Steel frame", "Yes"]],
+    8_400_000, [[date(2024, 2, 11), "Water damage", 48_000]],
+)
+sample(
+    "tolland", "Pike and Lowe",
+    application("Tolland Furniture", "Furniture retail showrooms with own delivery",
+                "2027-04-01", "$14,500,000", 17, "growing", Total_insured_value="$9,800,000"),
+    [["Hartford", "300 Elm St, Hartford, CT", 3_400_000, 1999, "Masonry", "Yes"],
+     ["Albany", "18 Broad St, Albany, NY", 2_900_000, 2005, "Steel frame", "Yes"],
+     ["Springfield", "5 Logistics Way, Springfield, MA", 4_900_000, 2012, "Steel frame", "Yes"]],
+    None, NONE,
+)
+sample(
+    "benning", "Carrow Partners",
+    application("Benning Hotels", "Mid-range hotels with breakfast service, no nightclubs",
+                "2027-03-01", "$21,000,000", 14, "growing"),
+    [["Nashville", "200 Music Row, Nashville, TN", 11_200_000, 2008, "Reinforced concrete", "Yes"],
+     ["Louisville", "64 River Rd, Louisville, KY", 9_400_000, 2011, "Reinforced concrete", "Yes"],
+     ["Knoxville", "8 Summit Dr, Knoxville, TN", 7_300_000, 2003, "Masonry", "Yes"],
+     ["Lexington", "31 Bluegrass Ave, Lexington, KY", 6_100_000, 2016, "Reinforced concrete", "Yes"]],
+    34_000_000, [[date(2025, 7, 19), "Guest slip and fall", 22_500]],
+)
+sample(
+    "ridgeway", "Carrow Partners",
+    application("Ridgeway Foods", "Frozen vegetable processing and packing",
+                "2027-05-01", "$48,000,000", 26, "steady"),
+    [["Boise", "900 Farm Rd, Boise, ID", 39_000_000, 1996, "Insulated steel panel", "Yes"],
+     ["Yakima", "45 Orchard Way, Yakima, WA", 33_000_000, 2004, "Insulated steel panel", "Partial"]],
+    72_000_000,
+    [[date(2023, 8, 2), "Refrigeration breakdown", 310_000],
+     [date(2024, 11, 14), "Fire in packing line", 890_000],
+     [date(2026, 1, 27), "Refrigeration breakdown", 275_000]],
+)
+sample(
+    "kessler", "Orchard Risk",
+    application("Kessler Machine Shop", "Precision machining of farm equipment parts",
+                "2027-03-20", "$5,200,000", 40),
+    [["Peoria", "14 Tool St, Peoria, IL", 4_300_000, 1958, "Masonry", "No"]],
+    4_300_000, NONE,
+)
+sample(
+    "marlow", "Orchard Risk",
+    application("Marlow Bay Lodge", "Seaside hotel with 60 rooms and a restaurant",
+                "2027-04-15", "$6,700,000", 19, "steady"),
+    [["Tampa", "5 Bayshore Blvd, Tampa, FL", 7_800_000, 1998, "Wood frame", "Yes"]],
+    7_800_000, NONE,
+)
+sample(
+    "lakefront", "Westmere Insurance",
+    application("Lakefront Self Storage", "Self storage units rented to the public",
+                "2027-04-10", "$2,100,000", 9, "steady"),
+    [["Erie", "1 Shore Dr, Erie, PA", 5_600_000, 2010, "Steel frame", "No"]],
+    5_600_000, NONE,
+)
+sample(
+    "brightwick", "Orchard Risk",
+    application("Brightwick Display Company",
+                "Manufacture and storage of professional display fireworks",
+                "2027-06-01", "$3,800,000", 12, "steady"),
+    [["Carlisle", "700 Quarry Rd, Carlisle, PA", 2_700_000, 2002, "Reinforced concrete", "No"]],
+    2_700_000, NONE,
+)
+print(f"Made {len(list(OUT.rglob('*.*')))} files in {OUT}")

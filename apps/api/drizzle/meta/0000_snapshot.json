@@ -1,5 +1,5 @@
 {
-  "id": "ff8c5244-cae3-4793-90a2-40b05fa3c189",
+  "id": "2a32485a-c995-4db8-8e83-14f80c6d88a9",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -38,6 +38,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "document_ids": {
           "name": "document_ids",
@@ -529,6 +535,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "original": {
+          "name": "original",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "sha256": {
           "name": "sha256",
           "type": "text",
@@ -595,12 +613,6 @@
         "submission_id": {
           "name": "submission_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -736,8 +748,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "held_reason": {
-          "name": "held_reason",
+        "warning": {
+          "name": "warning",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -949,12 +961,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "indicative_premium": {
-          "name": "indicative_premium",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
         "required_role": {
           "name": "required_role",
           "type": "text",
@@ -1115,6 +1121,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'underwriter'"
+        },
+        "step": {
+          "name": "step",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'read'"
         },
         "headline": {
           "name": "headline",

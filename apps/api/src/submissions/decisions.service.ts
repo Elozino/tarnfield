@@ -12,10 +12,11 @@ import {
   type DecidingRole,
   followsAdvice,
   isDecidingRole,
+  isException,
   isOpenForDecision,
   LEVEL,
   MessageStatus,
-  mustRefer,
+  NOTICE,
   type Person,
   ROLE_LABEL,
   roleForQuote,
@@ -33,7 +34,6 @@ import {
   submissions,
 } from '../database/schema.js';
 import { RulesService } from '../rules/rules.service.js';
-import { NOTICE } from './broker-notices.js';
 import { policyPayload } from './policy-payload.js';
 
 type Submission = typeof submissions.$inferSelect;
@@ -223,24 +223,24 @@ export class DecisionsService {
         actorType: ActorType.person,
         actor: person.name,
         action: `Blocked: tried to ${input.action}`,
-        detail: { role: ROLE_LABEL[person.role], premium: input.premium ?? null, why },
+        detail: { role: ROLE_LABEL[person.role], why },
       }),
     );
   }
 }
 
-/** The premium of a quote, once it is clear that this role may approve it. */
+/** The premium of a quote, once it is clear that this role may make it. */
 function premiumFor(
   { premium }: DecideInput,
   role: DecidingRole,
   { insuredValue, checks }: Preparation,
   rules: Rules,
 ): number {
-  if (premium === undefined) throw new BadRequestException('Enter the annual premium.');
-  const needed = roleForQuote({ premium, insuredValue, mustRefer: mustRefer(checks) }, rules);
+  const needed = roleForQuote({ insuredValue, isException: isException(checks) }, rules);
   if (LEVEL[role] < LEVEL[needed]) {
     throw new BeyondAuthority(`This quote needs the ${ROLE_LABEL[needed]}. Refer it instead.`);
   }
+  if (premium === undefined) throw new BadRequestException('Enter the annual premium.');
   return premium;
 }
 

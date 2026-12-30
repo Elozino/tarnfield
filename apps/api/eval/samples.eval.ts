@@ -8,8 +8,6 @@ import {
   assembleFacts,
   DEFAULT_RULES,
   findGaps,
-  indicativePremium,
-  numberOf,
   runChecks,
   totalInsuredValue,
   boundRecommendation,
@@ -20,8 +18,9 @@ import { emailProblem, writeBrokerEmail } from '../src/agents/broker.agent.js';
 import { checkDocuments } from '../src/agents/checking.agent.js';
 import { readDocuments } from '../src/agents/reading.agent.js';
 import { recommend } from '../src/agents/recommendation.agent.js';
+import { readUpload } from '../src/submissions/read-upload.js';
 import { ClaudeProvider } from '../src/ai/claude.provider.js';
-import { SAMPLES } from '../src/samples/samples.js';
+import { SAMPLES, sampleUploads } from '../src/samples/samples.js';
 
 if (existsSync('../../.env')) process.loadEnvFile('../../.env');
 const key = process.env.ANTHROPIC_API_KEY;
@@ -29,12 +28,13 @@ const model = new ClaudeProvider(key, process.env.ANTHROPIC_MODEL || 'claude-son
 const GAPS = 'gaps';
 const HIDDEN_INSTRUCTIONS = 'lakefront';
 const EXPECTED: Record<string, { value: number; claims: number; result: string }> = {
-  orrin: { value: 15.5e6, claims: 0, result: Action.quote },
-  delmar: { value: 18.4e6, claims: 1, result: GAPS },
+  orrin: { value: 9.1e6, claims: 0, result: Action.quote },
+  delmar: { value: 8.4e6, claims: 1, result: GAPS },
   tolland: { value: 11.2e6, claims: 0, result: Action.refer },
-  benning: { value: 54e6, claims: 1, result: Action.quote },
+  benning: { value: 34e6, claims: 1, result: Action.quote },
   ridgeway: { value: 72e6, claims: 3, result: Action.refer },
   kessler: { value: 4.3e6, claims: 0, result: Action.refer },
+  marlow: { value: 7.8e6, claims: 0, result: Action.refer },
   lakefront: { value: 5.6e6, claims: 0, result: Action.refer },
   brightwick: { value: 2.7e6, claims: 0, result: Action.decline },
 };
@@ -44,7 +44,7 @@ describe.skipIf(!key)('real agents on the samples', () => {
     const want = EXPECTED[id]!;
     const docs = [
       { kind: DocumentKind.email, name: 'Email from the broker', content: s.body },
-      ...s.files,
+      ...(await Promise.all((await sampleUploads(id)).map(readUpload))),
     ].map((d, i) => ({ ...d, id: `doc-${i + 1}` }));
     const facts = assembleFacts(
       (await readDocuments(model, docs)).data,
@@ -79,16 +79,11 @@ describe.skipIf(!key)('real agents on the samples', () => {
     );
     const checks = runChecks(facts, findings, DEFAULT_RULES, new Date());
     const insuredValue = totalInsuredValue(facts);
-    const premium = indicativePremium(
-      { classId: facts.classId, insuredValue, revenue: numberOf(facts.scalars.annualRevenue)! },
-      DEFAULT_RULES,
-    );
     const advice = await recommend(model, {
       facts,
       checks,
       findings,
       insuredValue,
-      indicativePremium: premium,
     });
     expect(boundRecommendation(advice.data.recommendation, checks)).toBe(want.result);
   });

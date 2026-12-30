@@ -27,7 +27,7 @@ const OUTCOME: Record<SampleOutcome, string> = {
   quote: 'recommend a quote',
   decline: 'recommend a decline',
   refer: 'recommend a referral',
-  ask: 'ask the broker for details',
+  ask: 'draft an email asking for details',
 };
 
 /** What should happen, and what really did the last time. */
@@ -59,12 +59,24 @@ function Samples() {
       {samples.isPending && <SamplesSkeleton />}
       {samples.data && (
         <ul className={LIST}>
-          {samples.data.map(({ id, subject, brokerName, shows, test }) => (
+          {samples.data.map(({ id, subject, brokerName, shows, files, test }) => (
             <li key={id} className="flex items-center justify-between gap-4 px-5 py-3">
               <span>
                 <strong className="block">{subject}</strong>
                 <span className="block text-sm text-soft">
                   {brokerName}. {shows}.
+                </span>
+                <span className="block text-sm text-soft">
+                  Files:{' '}
+                  {files.map((name) => (
+                    <a
+                      key={name}
+                      href={`/api/samples/${id}/files/${encodeURIComponent(name)}`}
+                      className={`${TEXT_LINK} mr-2`}
+                    >
+                      {name}
+                    </a>
+                  ))}
                 </span>
                 {test && <TestResult {...test} />}
               </span>
@@ -104,7 +116,8 @@ function OwnEmail() {
     >
       <h2>Your own submission</h2>
       <p className="text-sm text-soft">
-        Use invented details only.{' '}
+        Write the broker’s email and attach the files. Use invented details, or start from the files
+        of a ready-made one.{' '}
         <Link to="/checklist" className={TEXT_LINK}>
           What a complete submission has
         </Link>

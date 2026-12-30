@@ -1,5 +1,6 @@
 import type { SubmissionDetail } from '@tarnfield/shared';
 import { locateQuote } from '@/lib/locate-quote';
+import { TEXT_LINK } from '../buttons';
 import type { Passage } from './source';
 
 const TAB =
@@ -27,11 +28,13 @@ function Marked({ content, passage }: { content: string; passage: Passage | null
 
 /** What the broker sent, exactly as it arrived, with the passage someone asked to see marked. */
 export function Documents({
+  submissionId,
   documents,
   openId,
   passage,
   onOpen,
 }: {
+  submissionId: string;
   documents: SubmissionDetail['documents'];
   openId: string | undefined;
   passage: Passage | null;
@@ -51,6 +54,14 @@ export function Documents({
             {name.replace(/\.\w+$/, '')}
           </button>
         ))}
+        {open.mimeType && (
+          <a
+            href={`/api/submissions/${submissionId}/documents/${open.id}`}
+            className={`${TEXT_LINK} my-auto ml-auto text-sm`}
+          >
+            Download the {open.name.endsWith('.pdf') ? 'PDF' : 'file'}
+          </a>
+        )}
       </div>
       <pre
         // Scrolls on its own, so it has to be reachable by keyboard.

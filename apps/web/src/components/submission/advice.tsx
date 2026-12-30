@@ -79,8 +79,7 @@ export function Advice({ preparation, onShow }: { preparation: Preparation; onSh
       )}
       <dl className="my-5 flex flex-wrap justify-between gap-x-8 gap-y-3 border-y border-rule py-4">
         <Figure label="Insured value" value={usd(preparation.insuredValue)} />
-        <Figure label="Indicative premium" value={usd(preparation.indicativePremium)} />
-        <Figure label="Who can approve a quote" value={ROLE_LABEL[requiredRole]} />
+        <Figure label="Who can quote it" value={ROLE_LABEL[requiredRole]} />
       </dl>
       <h3>Why</h3>
       <Reasons reasons={reasons} preparation={preparation} onShow={onShow} />

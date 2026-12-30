@@ -4,6 +4,7 @@ CREATE TABLE "agent_runs" (
 	"agent" text NOT NULL,
 	"model" text NOT NULL,
 	"prompt_version" text NOT NULL,
+	"request_hash" text,
 	"document_ids" jsonb NOT NULL,
 	"output" jsonb,
 	"steps" jsonb DEFAULT '[]'::jsonb NOT NULL,
@@ -56,6 +57,8 @@ CREATE TABLE "documents" (
 	"kind" text NOT NULL,
 	"name" text NOT NULL,
 	"content" text NOT NULL,
+	"original" "bytea",
+	"mime_type" text,
 	"sha256" text NOT NULL,
 	"created_at" timestamp (3) with time zone DEFAULT now() NOT NULL
 );
@@ -63,7 +66,6 @@ CREATE TABLE "documents" (
 CREATE TABLE "jobs" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"submission_id" uuid NOT NULL,
-	"kind" text NOT NULL,
 	"status" text DEFAULT 'queued' NOT NULL,
 	"attempts" integer DEFAULT 0 NOT NULL,
 	"run_after" timestamp (3) with time zone DEFAULT now() NOT NULL,
@@ -80,7 +82,7 @@ CREATE TABLE "messages" (
 	"body" text NOT NULL,
 	"author" text NOT NULL,
 	"status" text NOT NULL,
-	"held_reason" text,
+	"warning" text,
 	"created_at" timestamp (3) with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -110,7 +112,6 @@ CREATE TABLE "preparations" (
 	"reasons" jsonb NOT NULL,
 	"concerns" jsonb NOT NULL,
 	"insured_value" double precision NOT NULL,
-	"indicative_premium" double precision,
 	"required_role" text,
 	"rules_version" integer NOT NULL,
 	"created_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
@@ -134,6 +135,7 @@ CREATE TABLE "submissions" (
 	"insured_name" text NOT NULL,
 	"status" text DEFAULT 'preparing' NOT NULL,
 	"assigned_role" text DEFAULT 'underwriter' NOT NULL,
+	"step" text DEFAULT 'read' NOT NULL,
 	"headline" text DEFAULT '' NOT NULL,
 	"failure" text,
 	"sample_id" text,

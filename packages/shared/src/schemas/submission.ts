@@ -28,7 +28,7 @@ export type PreparationStep = (typeof PreparationStep)[keyof typeof PreparationS
 
 export const STEP_LABEL: Record<PreparationStep, string> = {
   read: 'Reading agent reads the documents',
-  ask: 'Broker agent asks for the missing details',
+  ask: 'Broker agent drafts an email about the missing details',
   check: 'Checking agent looks for problems',
   advise: 'Recommendation agent writes its advice',
 };
@@ -55,8 +55,8 @@ export const DocumentKindSchema = z.enum([
 export const DocumentKind = DocumentKindSchema.enum;
 export type DocumentKind = z.infer<typeof DocumentKindSchema>;
 
-/** An agent's email is held when it breaks a rule, until a person has read it. */
-export const MessageStatusSchema = z.enum(['sent', 'held']);
+/** An agent only ever drafts. A person reads the email, and sends it. */
+export const MessageStatusSchema = z.enum(['draft', 'sent']);
 export const MessageStatus = MessageStatusSchema.enum;
 export type MessageStatus = z.infer<typeof MessageStatusSchema>;
 
@@ -133,7 +133,6 @@ export interface Preparation {
   reasons: Reason[];
   concerns: Reason[];
   insuredValue: number;
-  indicativePremium: number | null;
   requiredRole: DecidingRole | null;
   rulesVersion: number;
 }
@@ -142,6 +141,8 @@ export interface DocumentView {
   kind: DocumentKind;
   name: string;
   content: string;
+  /** Null for the text of an email, which is not a file. */
+  mimeType: string | null;
   sha256: string;
   createdAt: string;
 }
@@ -152,7 +153,7 @@ export interface MessageView {
   body: string;
   author: string;
   status: MessageStatus;
-  heldReason: string | null;
+  warning: string | null;
   createdAt: string;
 }
 export interface DecisionView {
@@ -185,8 +186,11 @@ export interface QueueItem {
   receivedAt: string;
   assignedRole: DecidingRole;
   recommendation: Action | null;
-  indicativePremium: number | null;
+  /** What the property is worth in total, which decides who can quote it. */
+  insuredValue: number | null;
   requiredRole: DecidingRole | null;
+  /** When the policy would start. */
+  startDate: string | null;
   headline: string;
 }
 export interface SubmissionDetail extends QueueItem {
@@ -222,6 +226,7 @@ export interface SampleView {
   shows: string;
   brokerName: string;
   subject: string;
+  files: string[];
   /** What should happen and what last did, for roles that may see recommendations. */
   test: {
     expected: SampleOutcome;

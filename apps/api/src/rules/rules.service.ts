@@ -15,7 +15,7 @@ export class RulesService implements OnModuleInit {
       .values({
         version: 1,
         rules: DEFAULT_RULES,
-        reason: 'Starting rules, based on our assumptions',
+        reason: 'Approval limits from the client, and our stand-in for its appetite guide',
         author: 'Tarnfield',
       })
       .onConflictDoNothing();

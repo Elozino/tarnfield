@@ -4,20 +4,19 @@ import {
   DecidingRoleSchema,
   followsAdvice,
   isDecidingRole,
+  isException,
   LEVEL,
-  mustRefer,
+  NOTICE,
   type Person,
   type Preparation,
   ROLE_LABEL,
-  roleForQuote,
   rolesAbove,
   type SubmissionDetail,
 } from '@tarnfield/shared';
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { ACTION_LABEL, usd } from '@/lib/format';
-import { rulesQuery, useAction } from '@/lib/queries';
+import { useAction } from '@/lib/queries';
 import { PRIMARY_BUTTON } from '../buttons';
 import { Field, INPUT, RADIO, TextField } from '../form';
 import { ARRIVES, delay, Notice, Problem, Sheet, SHEET } from '../frame';
@@ -29,11 +28,31 @@ const CHOICE: Record<Action, string> = {
 };
 
 /** What to pick at first. Nothing, when a senior person has to weigh up a referred file. */
-function startingAction(role: DecidingRole, { recommendation }: Preparation, needed: DecidingRole) {
+function startingAction({ recommendation }: Preparation, isBeyondRole: boolean) {
   if (recommendation === Action.decline) return Action.decline;
-  if (LEVEL[role] < LEVEL[needed]) return Action.refer;
+  if (isBeyondRole) return Action.refer;
   return recommendation === Action.quote ? Action.quote : null;
 }
+
+/** Deciding also approves this email, so it is here to be read first. */
+const EmailToBroker = ({
+  submission,
+  action,
+}: {
+  submission: SubmissionDetail;
+  action: Action;
+}) => {
+  const { subject, body } = NOTICE[action](submission.insuredName);
+  return (
+    <details className="mb-4 rounded-card bg-ground px-4 py-3">
+      <summary className="cursor-pointer">
+        Read the email this sends to {submission.brokerName}
+      </summary>
+      <p className="mt-3 mb-1 font-medium">{subject}</p>
+      <p className="mb-0 whitespace-pre-wrap">{body}</p>
+    </details>
+  );
+};
 
 function DecisionForm({
   submission,
@@ -44,49 +63,33 @@ function DecisionForm({
   preparation: Preparation;
   role: DecidingRole;
 }) {
-  const { data } = useQuery(rulesQuery);
+  const { recommendation, insuredValue, checks } = preparation;
   const needed = preparation.requiredRole ?? role;
+  // Only to help: the server checks again, and it has the last word.
+  const isBeyondRole = LEVEL[role] < LEVEL[needed];
   const above = rolesAbove(role);
-  const [action, setAction] = useState<Action | null>(() =>
-    startingAction(role, preparation, needed),
-  );
-  const [premium, setPremium] = useState(String(preparation.indicativePremium ?? ''));
-  const [referTo, setReferTo] = useState(LEVEL[needed] > LEVEL[role] ? needed : above[0]);
+  const [action, setAction] = useState(() => startingAction(preparation, isBeyondRole));
+  const [premium, setPremium] = useState('');
+  const [referTo, setReferTo] = useState(isBeyondRole ? needed : above[0]);
   const [reason, setReason] = useState('');
 
-  const amount = Number(premium.replaceAll(/[$,\s]/g, ''));
-  const approver =
-    data && amount > 0
-      ? roleForQuote(
-          {
-            premium: amount,
-            insuredValue: preparation.insuredValue,
-            mustRefer: mustRefer(preparation.checks),
-          },
-          data.rules,
-        )
-      : null;
-  // Only to help: the server checks again, and it has the last word.
-  const isTooMuch = action === Action.quote && approver !== null && LEVEL[role] < LEVEL[approver];
-  const { recommendation } = preparation;
+  const isTooMuch = action === Action.quote && isBeyondRole;
   const goesAgainst =
     action &&
     recommendation &&
     !followsAdvice({ action, role }, { recommendation, requiredRole: needed });
-
   const decide = useAction(() =>
     api.post(`submissions/${submission.id}/decisions`, {
       preparationId: preparation.id,
       action,
       reason,
-      ...(action === Action.quote && { premium: amount }),
+      ...(action === Action.quote && { premium: Number(premium.replaceAll(/[$,\s]/g, '')) }),
       ...(action === Action.refer && { referTo }),
     }),
   );
-  const options =
-    above.length > 0
-      ? [Action.quote, Action.refer, Action.decline]
-      : [Action.quote, Action.decline];
+  const options = above.length
+    ? [Action.quote, Action.refer, Action.decline]
+    : [Action.quote, Action.decline];
 
   return (
     <form
@@ -98,6 +101,13 @@ function DecisionForm({
       }}
     >
       <h2>Your decision</h2>
+      {isBeyondRole && (
+        <p className="text-soft">
+          {isException(checks)
+            ? `This file is an exception to the appetite guide, so a quote needs the ${ROLE_LABEL[needed]}.`
+            : `At ${usd(insuredValue)} of insured value, a quote needs the ${ROLE_LABEL[needed]}.`}
+        </p>
+      )}
       <fieldset className="mb-4 grid gap-2 sm:auto-cols-fr sm:grid-flow-col">
         <legend className="sr-only">Decision</legend>
         {options.map((option) => (
@@ -116,16 +126,16 @@ function DecisionForm({
           </label>
         ))}
       </fieldset>
-      {action === Action.quote && (
+      {isTooMuch && (
+        <Notice>This quote needs the {ROLE_LABEL[needed]}. Choose Refer to pass it up.</Notice>
+      )}
+      {action === Action.quote && !isTooMuch && (
         <TextField
           label="Annual premium"
-          hint={`The indicative premium is ${usd(preparation.indicativePremium)}.`}
+          hint="The price you worked out. It goes to the policy system with your decision."
           value={premium}
           onChange={setPremium}
         />
-      )}
-      {isTooMuch && (
-        <Notice>This quote needs the {ROLE_LABEL[approver]}. Choose Refer to pass it up.</Notice>
       )}
       {action === Action.refer && (
         <Field label="Refer to">
@@ -159,6 +169,7 @@ function DecisionForm({
           that.
         </p>
       )}
+      {action && !isTooMuch && <EmailToBroker submission={submission} action={action} />}
       <Problem error={decide.error} />
       <button className={PRIMARY_BUTTON} disabled={decide.isPending || isTooMuch || !action}>
         {action ? `${ACTION_LABEL[action]} ${submission.insuredName}` : 'Choose a decision'}

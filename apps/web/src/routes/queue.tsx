@@ -10,10 +10,11 @@ import {
   ROLE_LABEL,
   SubmissionStatus,
 } from '@tarnfield/shared';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { SECONDARY_BUTTON } from '@/components/buttons';
 import { PageFailure } from '@/components/failure';
+import { RADIO } from '@/components/form';
 import { LIST, Page, Problem, SHEET } from '@/components/frame';
 import { QueueSkeleton } from '@/components/loading';
 import { SubmissionRow } from '@/components/submission-row';
@@ -29,6 +30,34 @@ function title(person: Person, waiting: number, toCheck: number) {
   if (person.role === Role.assistant && toCheck) return `${toCheck} to check`;
   return 'Queue';
 }
+
+const Order = { oldest: 'oldest', start: 'start' } as const;
+type Order = (typeof Order)[keyof typeof Order];
+const ORDERS: [Order, string][] = [
+  [Order.oldest, 'Oldest first'],
+  [Order.start, 'Cover starts soonest'],
+];
+/** Files without a start date go last. */
+const byStart = (one: QueueItem, other: QueueItem) =>
+  (one.startDate ?? '9').localeCompare(other.startDate ?? '9');
+
+const OrderPicker = ({ order, onChange }: { order: Order; onChange: (order: Order) => void }) => (
+  <fieldset className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-1">
+    <legend className="sr-only">Order</legend>
+    {ORDERS.map(([value, label]) => (
+      <label key={value} className="flex cursor-pointer items-center gap-2">
+        <input
+          type="radio"
+          name="order"
+          className={RADIO}
+          checked={order === value}
+          onChange={() => onChange(value)}
+        />
+        {label}
+      </label>
+    ))}
+  </fieldset>
+);
 
 const Strong = ({ children }: { children: ReactNode }) => (
   <strong className="text-ink">{children}</strong>
@@ -86,10 +115,12 @@ const Empty = ({ canAdd }: { canAdd: boolean }) => (
 
 export function QueuePage({ person }: { person: Person }) {
   const { data, error, refetch } = useQuery(queueQuery);
+  const [order, setOrder] = useState<Order>(Order.oldest);
   if (!data)
     return error ? <PageFailure error={error} onRetry={() => void refetch()} /> : <QueueSkeleton />;
 
-  const { items, stats } = data;
+  const { stats } = data;
+  const items = order === Order.start ? data.items.toSorted(byStart) : data.items;
   const withStatus = (...statuses: SubmissionStatus[]) =>
     items.filter((item) => statuses.includes(item.status));
   const open = withStatus(SubmissionStatus.in_approval, SubmissionStatus.ready);
@@ -102,15 +133,20 @@ export function QueuePage({ person }: { person: Person }) {
     <Page title={title(person, mine.length, toCheck.length)}>
       {stats && <Stats stats={stats} />}
       <Problem error={error} />
+      {items.length > 1 && <OrderPicker order={order} onChange={setOrder} />}
       {items.length === 0 && <Empty canAdd={can(person.role, Permission.workFiles)} />}
       <Group
         title="Waiting for you"
-        note="Files already in approval first, then complete ones, oldest first."
+        note={
+          order === Order.start
+            ? 'The soonest start date first.'
+            : 'Files already in approval first, then complete ones, oldest first.'
+        }
         items={mine}
       />
       <Group
         title="Needs a person to check"
-        note="The agents stopped because they could not prove or finish something."
+        note="A value to confirm, or an email to the broker to approve."
         items={toCheck}
       />
       <Group

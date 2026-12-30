@@ -1,18 +1,11 @@
 import { z } from 'zod';
 
-export const RoleSchema = z.enum([
-  'assistant',
-  'compliance',
-  'underwriter',
-  'manager',
-  'cuo',
-  'board',
-]);
+export const RoleSchema = z.enum(['assistant', 'compliance', 'underwriter', 'senior', 'cuo']);
 export const Role = RoleSchema.enum;
 export type Role = z.infer<typeof RoleSchema>;
 
 /** The roles that can quote, decline or refer, from least to most senior. */
-export const DecidingRoleSchema = RoleSchema.extract(['underwriter', 'manager', 'cuo', 'board']);
+export const DecidingRoleSchema = RoleSchema.extract(['underwriter', 'senior', 'cuo']);
 export type DecidingRole = z.infer<typeof DecidingRoleSchema>;
 
 export interface Person {

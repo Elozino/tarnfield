@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
@@ -49,8 +50,6 @@ let base: string;
 let db: Database;
 let worker: SubmissionsWorker;
 const model = new TestModel();
-/** Their id is their role, not their name. */
-const EMAIL_NAME: Record<string, string> = { board: 'ruth' };
 const cookies = new Map<string, string>();
 
 beforeAll(async () => {
@@ -77,7 +76,7 @@ async function call(who: string | null, method: string, path: string, body?: unk
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        email: `${EMAIL_NAME[who] ?? who}@tarnfield.example`,
+        email: `${who}@tarnfield.example`,
         password: PASSWORD,
       }),
     });
@@ -111,12 +110,13 @@ const decide = (who: string, s: SubmissionDetail, d: Record<string, unknown>) =>
 describe('preparing', () => {
   it.each([
     ['orrin', 'ready', 'quote', 'underwriter'],
-    ['tolland', 'ready', 'refer', 'manager'],
-    ['benning', 'ready', 'quote', 'manager'],
+    ['tolland', 'ready', 'refer', 'senior'],
+    ['benning', 'ready', 'quote', 'senior'],
     ['ridgeway', 'ready', 'refer', 'cuo'],
-    ['kessler', 'ready', 'refer', 'manager'],
-    ['lakefront', 'ready', 'refer', 'manager'],
-    ['brightwick', 'ready', 'decline', 'underwriter'],
+    ['kessler', 'ready', 'refer', 'senior'],
+    ['marlow', 'ready', 'refer', 'senior'],
+    ['lakefront', 'ready', 'refer', 'senior'],
+    ['brightwick', 'ready', 'decline', 'senior'],
   ])('%s ends %s with %s for the %s', async (id, status, recommendation, requiredRole) => {
     const s = await prepare(id);
     expect({
@@ -132,10 +132,18 @@ describe('preparing', () => {
 
   it('asks the broker for what is missing, then finishes when the reply arrives', async () => {
     const s = await prepare('delmar');
-    expect(s.status).toBe('needs_info');
-    expect(s.messages[0]).toMatchObject({ status: 'sent', toEmail: 'submissions@halden.example' });
+    // The agent only drafts. Nothing has gone to the broker yet.
+    expect(s.status).toBe('needs_check');
+    const [draft] = s.messages;
+    expect(draft).toMatchObject({ status: 'draft', toEmail: 'submissions@halden.example' });
     for (const town of ['Dayton', 'Toledo', 'Akron'])
-      expect(s.messages[0]!.body).toContain(`Year built for ${town}`);
+      expect(draft!.body).toContain(`Year built for ${town}`);
+    const email = { subject: draft!.subject, body: draft!.body };
+    expect((await call('imran', 'POST', `submissions/${s.id}/emails`, email)).status).toBe(403);
+    expect((await call('ama', 'POST', `submissions/${s.id}/emails`, email)).status).toBe(204);
+    const sent = await get(s.id);
+    expect(sent.status).toBe('needs_info');
+    expect(sent.messages.at(-1)).toMatchObject({ status: 'sent', author: 'Ama Boateng' });
     expect((await call('ama', 'POST', `samples/replies/${s.id}`)).status).toBe(204);
     await drain();
     expect(await get(s.id)).toMatchObject({ status: 'ready', recommendation: 'quote' });
@@ -184,14 +192,16 @@ describe('preparing', () => {
     });
   });
 
-  it('holds an email that hints at a decision', async () => {
+  it('warns about a draft that hints at a decision', async () => {
     model.override[AGENT_NAMES.broker] = (a) => ({
       ...a,
       body: `${a.body}\nWe are happy to offer cover.`,
     });
     const s = await prepare('delmar');
-    expect(s.status).toBe('needs_check');
-    expect(s.messages[0]!.status).toBe('held');
+    expect(s.messages[0]).toMatchObject({
+      status: 'draft',
+      warning: 'It may hint at a decision or a price.',
+    });
   });
 
   it('does not let an agent talk the rules into a quote', async () => {
@@ -271,38 +281,46 @@ describe('preparing', () => {
 
 describe('deciding', () => {
   it('keeps every role inside its limit, and records the attempt', async () => {
-    const s = await prepare('orrin');
-    for (const who of ['ama', 'imran'])
-      expect((await decide(who, s, { action: 'quote', premium: 100 })).status).toBe(403);
-    const over = await decide('leon', s, { action: 'quote', premium: 100_001 });
-    expect(over).toMatchObject({
+    // $34,000,000: above an underwriter's limit, and within a senior underwriter's.
+    const s = await prepare('benning');
+    const quote = { action: 'quote', premium: 90_000 };
+    for (const who of ['ama', 'imran']) expect((await decide(who, s, quote)).status).toBe(403);
+    expect(await decide('leon', s, quote)).toMatchObject({
       status: 403,
-      body: { message: expect.stringContaining('Underwriting manager') },
+      body: { message: 'This quote needs the Senior underwriter. Refer it instead.' },
     });
-    expect((await decide('victor', s, { action: 'quote', premium: 250_001 })).status).toBe(403);
-    expect((await decide('helen', s, { action: 'quote', premium: 5_000_001 })).status).toBe(403);
     const now = await get(s.id);
     expect(now.status).toBe('ready');
     expect(now.decisions).toEqual([]);
-    expect(now.events.filter((e) => e.action.startsWith('Blocked')).length).toBe(5);
-    expect((await decide('leon', s, { action: 'quote', premium: 100_000 })).status).toBe(204);
+    expect(now.events.filter((e) => e.action.startsWith('Blocked')).length).toBe(3);
+    expect((await decide('victor', s, quote)).status).toBe(204);
     expect((await get(s.id)).policyRecord).toMatchObject({
       decision: 'quote',
-      premium: 100_000,
-      decidedBy: 'Leon Fisk',
+      premium: 90_000,
+      insuredValue: 34_000_000,
+      decidedBy: 'Victor Osei',
     });
   });
 
-  it('does not let an underwriter get round a referral with a low premium', async () => {
-    const s = await prepare('kessler');
-    expect((await decide('leon', s, { action: 'quote', premium: 1 })).status).toBe(403);
+  it('takes the largest files to the chief', async () => {
+    const s = await prepare('ridgeway');
+    expect((await decide('victor', s, { action: 'quote', premium: 1 })).status).toBe(403);
+    expect((await decide('helen', s, { action: 'quote', premium: 400_000 })).status).toBe(204);
   });
+
+  it.each(['kessler', 'brightwick'])(
+    'does not let an underwriter quote an exception, however small: %s',
+    async (sample) => {
+      const s = await prepare(sample);
+      expect((await decide('leon', s, { action: 'quote', premium: 1 })).status).toBe(403);
+    },
+  );
 
   it('moves a referred file up, and out of the underwriter’s hands', async () => {
     const s = await prepare('benning');
     expect((await decide('leon', s, { action: 'refer', referTo: 'underwriter' })).status).toBe(400);
-    expect((await decide('leon', s, { action: 'refer', referTo: 'manager' })).status).toBe(204);
-    expect(await get(s.id)).toMatchObject({ status: 'in_approval', assignedRole: 'manager' });
+    expect((await decide('leon', s, { action: 'refer', referTo: 'senior' })).status).toBe(204);
+    expect(await get(s.id)).toMatchObject({ status: 'in_approval', assignedRole: 'senior' });
     expect((await decide('leon', s, { action: 'decline' })).status).toBe(403);
     expect((await decide('victor', s, { action: 'quote', premium: 175_000 })).status).toBe(204);
     const done = await get(s.id);
@@ -335,6 +353,56 @@ describe('deciding', () => {
     ]);
     expect(all.map((r) => r.status).toSorted((a, b) => a - b)).toEqual([204, 409, 409]);
     expect((await get(s.id)).decisions.length).toBe(1);
+  });
+});
+
+describe('files from brokers', () => {
+  const send = (files: { name: string; base64: string }[]) =>
+    call('ama', 'POST', 'submissions', {
+      brokerName: 'A broker',
+      brokerEmail: 'a@broker.example',
+      subject: 'A business',
+      body: 'Please see attached.',
+      files: files.map((file) => ({ kind: 'other', ...file })),
+    });
+  const base64 = (text: string) => Buffer.from(text).toString('base64');
+
+  it('reads PDFs and spreadsheets, and keeps the originals', async () => {
+    const { documents, id } = await prepare('ridgeway');
+    const text = (name: string) => documents.find((d) => d.name === name)?.content;
+    expect(text('Application form.pdf')).toContain('Annual revenue: $48,000,000');
+    expect(text('Locations and values.xlsx')).toContain(
+      'Boise | 900 Farm Rd, Boise, ID | 39,000,000',
+    );
+    expect(text('Claims history.xlsx')).toContain('2024-11-14 | Fire in packing line | 890,000');
+
+    const pdf = documents.find((d) => d.name.endsWith('.pdf'))!;
+    const download = await fetch(`${base}/api/submissions/${id}/documents/${pdf.id}`, {
+      headers: { cookie: cookies.get('leon')! },
+    });
+    expect(download.headers.get('content-disposition')).toContain('attachment');
+    const bytes = Buffer.from(await download.arrayBuffer());
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(pdf.sha256);
+  });
+
+  it.each([
+    ['notes.docx', 'x', 'use PDF, Excel'],
+    ['broken.pdf', 'x', 'could not be opened as a PDF'],
+    ['broken.xlsx', 'x', 'could not be opened as an Excel file'],
+    ['empty.txt', ' ', 'is empty'],
+  ])('explains why %s cannot be used', async (name, text, why) => {
+    const { status, body } = await send([{ name, base64: base64(text) }]);
+    expect(status).toBe(400);
+    expect(body.message).toContain(why);
+  });
+
+  it('lets anyone signed in take a sample’s files, and nothing else', async () => {
+    const file = (path: string) =>
+      fetch(`${base}/api/samples/${path}`, { headers: { cookie: cookies.get('leon')! } });
+    expect((await file('orrin/files/Application%20form.pdf')).status).toBe(200);
+    expect((await file('orrin/files/..%2F..%2Fpackage.json')).status).toBe(404);
+    expect((await file('..%2Fsrc/files/main.ts')).status).toBe(404);
   });
 });
 
@@ -398,7 +466,7 @@ describe('what each role can see', () => {
     const s = await prepare('benning');
     const { summary } = s.preparation!;
     const before = await see('ama', s.id);
-    expect(before.body).toMatchObject({ recommendation: null, indicativePremium: null });
+    expect(before.body).toMatchObject({ recommendation: null, requiredRole: null });
     expect(before.body.preparation.facts).toEqual(s.preparation!.facts);
     const { items } = (await call('ama', 'GET', 'submissions')).body;
     for (const sent of [before.body, items]) {
@@ -409,15 +477,6 @@ describe('what each role can see', () => {
     const after = (await see('ama', s.id)).body;
     expect(after.decisions[0].reason).toBe('Outside what we want this year');
     expect(JSON.stringify(after)).not.toContain(summary);
-  });
-
-  it('shows the board a file only once it is referred to the board', async () => {
-    const s = await prepare('ridgeway');
-    expect((await see('board', s.id)).status).toBe(403);
-    await decide('leon', s, { action: 'refer', referTo: 'board' });
-    expect((await see('board', s.id)).status).toBe(200);
-    const { items } = (await call('board', 'GET', 'submissions')).body;
-    expect(items.map((item: QueueItem) => item.assignedRole)).toEqual(items.map(() => 'board'));
   });
 
   it('keeps records and team results to the roles that need them', async () => {
@@ -466,7 +525,7 @@ describe('access and rules', () => {
     const { body } = await call('helen', 'GET', 'rules');
     const rules = {
       ...body.rules,
-      premiumLimits: { ...body.rules.premiumLimits, underwriter: 40_000 },
+      insuredValueLimits: { ...body.rules.insuredValueLimits, underwriter: 4_000_000 },
     };
     const change = { rules, reason: 'Tighter limits for the quarter', basedOn: body.version };
     expect((await call('victor', 'PUT', 'rules', change)).status).toBe(403);

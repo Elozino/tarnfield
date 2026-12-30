@@ -10,11 +10,13 @@ import { JobStatus } from './job-queue.types.js';
 
 type NewPreparation = Omit<typeof preparations.$inferInsert, 'submissionId' | 'version'>;
 
-/** An email to the broker. `heldReason` says why a person has to read it before it goes. */
-interface BrokerEmail {
+/** An email an agent wrote to the broker, for a person to read and send. */
+interface Draft {
   subject: string;
   body: string;
-  heldReason: string | null;
+  /** What our own rules found wrong with it, if anything. */
+  warning: string | null;
+  missing: string[];
 }
 /** What the agents ended up with, and where that leaves the submission. */
 export interface Prepared {
@@ -22,7 +24,7 @@ export interface Prepared {
   status: SubmissionStatus;
   headline: string;
   preparation: NewPreparation;
-  email?: BrokerEmail & { missing: string[] };
+  draft?: Draft;
 }
 
 /** Saves what the agents prepared, as a new version. Older versions are never changed. */
@@ -44,10 +46,9 @@ export class PreparationsService {
       // A reply or a fix came in meanwhile. Its own run will produce the result instead.
       if (await this.hasNewerWork(tx, submissionId)) return;
 
-      const { insuredName, status, headline, preparation, email } = prepared;
+      const { insuredName, status, headline, preparation, draft } = prepared;
       const version = await this.nextVersion(tx, submissionId);
       await tx.insert(preparations).values({ ...preparation, submissionId, version });
-      const brokerHeard = email && !email.heldReason;
       await tx
         .update(submissions)
         .set({
@@ -56,11 +57,10 @@ export class PreparationsService {
           insuredName,
           failure: null,
           preparedAt: new Date(),
-          ...(brokerHeard && { firstResponseAt: submission.firstResponseAt ?? new Date() }),
         })
         .where(eq(submissions.id, submissionId));
       await this.recordPreparation(tx, submissionId, version, prepared);
-      if (email) await this.saveEmail(tx, submissionId, submission.brokerEmail, email);
+      if (draft) await this.saveDraft(tx, submissionId, submission.brokerEmail, draft);
     });
   }
 
@@ -89,7 +89,7 @@ export class PreparationsService {
     version: number,
     { status, preparation }: Prepared,
   ) {
-    const { recommendation, agentRecommendation, requiredRole, indicativePremium } = preparation;
+    const { recommendation, agentRecommendation, requiredRole, insuredValue } = preparation;
     await recordEvent(tx, {
       submissionId,
       actorType: ActorType.agent,
@@ -105,17 +105,17 @@ export class PreparationsService {
           agentRecommendation,
           changedByRules: recommendation !== agentRecommendation,
           requiredRole,
-          indicativePremium,
+          insuredValue,
         }),
       },
     });
   }
 
-  private async saveEmail(
+  private async saveDraft(
     tx: Transaction,
     submissionId: string,
     toEmail: string,
-    { subject, body, heldReason, missing }: NonNullable<Prepared['email']>,
+    { subject, body, warning, missing }: Draft,
   ) {
     await tx.insert(messages).values({
       submissionId,
@@ -123,15 +123,15 @@ export class PreparationsService {
       subject,
       body,
       author: AGENT_NAMES.broker,
-      status: heldReason ? MessageStatus.held : MessageStatus.sent,
-      heldReason,
+      status: MessageStatus.draft,
+      warning,
     });
     await recordEvent(tx, {
       submissionId,
       actorType: ActorType.agent,
       actor: AGENT_NAMES.broker,
-      action: heldReason ? 'Email held for a person' : 'Asked the broker for missing details',
-      detail: { missing, heldReason },
+      action: 'Drafted an email to the broker',
+      detail: { missing, warning },
     });
   }
 }

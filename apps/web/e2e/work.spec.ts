@@ -2,20 +2,24 @@ import { expect, test } from '@playwright/test';
 import { PASSWORD } from '../playwright.config';
 import { decide, openSample, signIn } from './helpers';
 
-test('an underwriter refers a file up, and the manager approves it', async ({ page }) => {
+test('an underwriter refers a file up, and a senior underwriter approves it', async ({ page }) => {
   await signIn(page, 'Leon Fisk');
   const file = await openSample(page, 'benning');
 
   await page.getByRole('radio', { name: 'Quote' }).check();
-  await expect(page.getByRole('alert')).toContainText('needs the Underwriting manager');
+  await expect(page.getByRole('alert')).toContainText('needs the Senior underwriter');
   await expect(page.getByRole('button', { name: 'Quote Benning Hotels' })).toBeDisabled();
-  await decide(page, 'Refer', 'The premium is above my limit.');
-  await expect(page.getByText('In approval with the Underwriting manager')).toBeVisible();
+  await decide(page, 'Refer', 'The insured value is above my limit.');
+  await expect(page.getByText('In approval with the Senior underwriter')).toBeVisible();
 
   await signIn(page, 'Victor Osei');
   await page.goto(file);
+  await page.getByRole('radio', { name: 'Quote' }).check();
+  await page.getByLabel('Annual premium').fill('$118,000');
+  await page.getByText('Read the email this sends').click();
+  await expect(page.getByText('Tarnfield would like to offer terms')).toBeVisible();
   await decide(page, 'Quote', 'Well protected buildings and a steady operator.');
-  await expect(page.getByRole('heading', { name: 'Quoted at $175,800 a year' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quoted at $118,000 a year' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'In the policy system' })).toBeVisible();
 });
 
@@ -30,6 +34,8 @@ test('a reply from the broker finishes a file that was waiting', async ({ page }
   await signIn(page, 'Ama Boateng');
   await openSample(page, 'delmar');
   await expect(page.getByRole('heading', { name: 'Still missing' })).toBeVisible();
+  await expect(page.getByText('It goes only if you send it.')).toBeVisible();
+  await page.getByRole('button', { name: 'Approve and send' }).click();
   await page.getByRole('button', { name: 'Use the sample reply' }).click();
   await expect(page.getByText('Ready to decide')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('This file is with the Underwriter.')).toBeVisible();
@@ -91,6 +97,40 @@ test('signs in with a username and password typed by hand', async ({ page }) => 
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('Chief Underwriting Officer')).toBeVisible();
+});
+
+test('someone sends in an email of their own, with a PDF and a spreadsheet', async ({ page }) => {
+  const sample = new URL('../../api/samples/orrin/', import.meta.url).pathname;
+  await signIn(page, 'Ama Boateng');
+  await page.goto('/inbox');
+  await page.getByLabel('Broker’s firm').fill('My own brokerage');
+  await page.getByLabel('Broker’s email address').fill('me@broker.example');
+  await page.getByLabel('Subject').fill('A cold store');
+  await page.getByLabel('Email', { exact: true }).fill('Please quote from March 15, 2027.');
+  await page
+    .getByLabel('Files')
+    .setInputFiles(
+      ['Application form.pdf', 'Locations and values.xlsx', 'Claims history.pdf'].map(
+        (name) => sample + name,
+      ),
+    );
+  await page.locator('form').getByRole('button', { name: 'Send in' }).click();
+  await expect(page.getByText('Ready to decide')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Locations and values' }).click();
+  await expect(page.getByLabel('Locations and values.xlsx')).toContainText('Des Moines | 410');
+});
+
+test('the queue can show the soonest start date first', async ({ page }) => {
+  await signIn(page, 'Leon Fisk');
+  await openSample(page, 'marlow');
+  await openSample(page, 'orrin');
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Cover starts soonest' }).check();
+  const waiting = page.locator('section').filter({ hasText: 'Waiting for you' });
+  const starts = await waiting.getByText(/^Starts /).allTextContents();
+  const days = starts.map((text) => Date.parse(`${text.replace('Starts ', '')} 2027`));
+  expect(days.length).toBeGreaterThan(1);
+  expect(days).toEqual(days.toSorted((one, other) => one - other));
 });
 
 test('only the chief can change the rules', async ({ page }) => {

@@ -17,6 +17,7 @@ import {
 import { JobStatus } from '../submissions/job-queue.types.js';
 import {
   boolean,
+  customType,
   doublePrecision,
   index,
   integer,
@@ -33,6 +34,8 @@ import { sql } from 'drizzle-orm';
 const id = () => uuid('id').primaryKey().defaultRandom();
 const at = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
 const createdAt = () => at('created_at').notNull().defaultNow();
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 
 export const people = pgTable('people', {
   id: text('id').primaryKey(),
@@ -76,7 +79,11 @@ export const documents = pgTable(
     submissionId: submissionId(),
     kind: text('kind').$type<DocumentKind>().notNull(),
     name: text('name').notNull(),
+    /** The words in it, which the agents read. */
     content: text('content').notNull(),
+    /** The file itself. Null for the text of an email. */
+    original: bytea('original'),
+    mimeType: text('mime_type'),
     sha256: text('sha256').notNull(),
     createdAt: createdAt(),
   },
@@ -126,7 +133,6 @@ export const preparations = pgTable(
     reasons: jsonb('reasons').$type<Reason[]>().notNull(),
     concerns: jsonb('concerns').$type<Reason[]>().notNull(),
     insuredValue: doublePrecision('insured_value').notNull(),
-    indicativePremium: doublePrecision('indicative_premium'),
     requiredRole: text('required_role').$type<DecidingRole>(),
     rulesVersion: integer('rules_version').notNull(),
     createdAt: createdAt(),
@@ -161,7 +167,8 @@ export const messages = pgTable(
     body: text('body').notNull(),
     author: text('author').notNull(),
     status: text('status').$type<MessageStatus>().notNull(),
-    heldReason: text('held_reason'),
+    /** What our rules found wrong with an agent’s draft. */
+    warning: text('warning'),
     createdAt: createdAt(),
   },
   (t) => [index('messages_submission').on(t.submissionId)],

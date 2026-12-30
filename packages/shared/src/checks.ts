@@ -1,9 +1,11 @@
 import { LEVEL } from './authority.js';
+import { buildingTypeOf, stateOf } from './buildings.js';
 import { numberOf } from './facts.js';
 import { Action, type Check, CheckResult, type Finding, FindingKind } from './schemas/checks.js';
 import { FinancialTrend, type PreparedFacts } from './schemas/facts.js';
 import type { DecidingRole } from './schemas/people.js';
 import { Appetite, type Rules } from './schemas/rules.js';
+import { STATE_NAMES } from './states.js';
 
 const usd = (amount: number) => `$${amount.toLocaleString('en-US')}`;
 
@@ -34,6 +36,49 @@ export function runChecks(
         : business.appetite === Appetite.borderline
           ? `${business.label} is borderline in the appetite guide.`
           : `${business.label} is on the list Tarnfield declines.`,
+  });
+
+  // Where a state or a construction type is not clear, the check says so and does not guess.
+  const states = facts.locations.map(({ name, facts: { address } }) => ({
+    name,
+    state: address ? stateOf(address.value) : null,
+  }));
+  const outside = states.filter(({ state }) => state && !rules.states.includes(state));
+  const unplaced = states.filter(({ state }) => !state);
+  checks.push({
+    id: 'states',
+    label: 'States',
+    result: outside.length
+      ? CheckResult.refer
+      : unplaced.length
+        ? CheckResult.unknown
+        : CheckResult.pass,
+    detail: outside.length
+      ? `Not a state Tarnfield accepts: ${outside.map(({ name, state }) => `${name} (${STATE_NAMES[state!]})`).join(', ')}.`
+      : unplaced.length
+        ? `The state is not clear for ${unplaced.map(({ name }) => name).join(', ')}.`
+        : 'Every location is in a state Tarnfield accepts.',
+  });
+
+  const buildings = facts.locations.map(({ name, facts: { construction } }) => {
+    const type = construction ? buildingTypeOf(construction.value) : null;
+    return { name, type: rules.buildingTypes.find(({ id }) => id === type) };
+  });
+  const refused = buildings.filter(({ type }) => type && !type.isAccepted);
+  const untyped = buildings.filter(({ type }) => !type);
+  checks.push({
+    id: 'buildingTypes',
+    label: 'Building types',
+    result: refused.length
+      ? CheckResult.refer
+      : untyped.length
+        ? CheckResult.unknown
+        : CheckResult.pass,
+    detail: refused.length
+      ? `Not a building type Tarnfield accepts: ${refused.map(({ name, type }) => `${name} (${type!.label.toLowerCase()})`).join(', ')}.`
+      : untyped.length
+        ? `The type of building is not clear for ${untyped.map(({ name }) => name).join(', ')}.`
+        : 'Every building is of a type Tarnfield accepts.',
   });
 
   const year = today.getUTCFullYear();
@@ -120,6 +165,8 @@ export function runChecks(
   return checks;
 }
 
+/** Outside the appetite guide in any way. An exception is never an underwriter’s own to quote. */
+export const isException = (checks: Check[]) => mustRefer(checks) || mustDecline(checks);
 export const mustRefer = (checks: Check[]) =>
   checks.some(({ result }) => result === CheckResult.refer);
 export const mustDecline = (checks: Check[]) =>

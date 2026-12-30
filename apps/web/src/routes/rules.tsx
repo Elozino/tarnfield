@@ -7,10 +7,11 @@ import {
   type Person,
   type Rules,
   type RulesView,
+  STATE_NAMES,
 } from '@tarnfield/shared';
 import { useState } from 'react';
 import { PRIMARY_BUTTON } from '@/components/buttons';
-import { Field, INPUT, TextField } from '@/components/form';
+import { Field, INPUT, RADIO, TextField } from '@/components/form';
 import { AccessTable } from '@/components/access-table';
 import { PageFailure } from '@/components/failure';
 import { BULLETS, COLUMNS, Page, Problem, SHEET } from '@/components/frame';
@@ -68,32 +69,96 @@ function NumberField({
 }
 
 function Limits({ rules, onChange }: SectionProps) {
-  const { premiumLimits } = rules;
-  const limit = (role: keyof Rules['premiumLimits']) => ({
+  const { insuredValueLimits } = rules;
+  const limit = (role: keyof Rules['insuredValueLimits']) => ({
     isMoney: true,
-    value: premiumLimits[role],
+    value: insuredValueLimits[role],
     onChange:
       onChange &&
       ((value: number | null) =>
-        onChange({ ...rules, premiumLimits: { ...premiumLimits, [role]: value ?? 0 } })),
+        onChange({ ...rules, insuredValueLimits: { ...insuredValueLimits, [role]: value ?? 0 } })),
   });
   return (
     <section>
-      <h2>Who can approve a quote</h2>
+      <h2>Who can quote</h2>
       <p className="text-soft">
-        The highest annual premium each person can approve. Anything above the chief’s limit goes to
-        the board.
+        By total insured value. Anything above the senior underwriter’s limit goes to the Chief
+        Underwriting Officer. An exception to the guide always goes to a senior underwriter or
+        above, whatever its size.
       </p>
       <NumberField label="Underwriter, up to" {...limit('underwriter')} />
-      <NumberField label="Underwriting manager, up to" {...limit('manager')} />
-      <NumberField label="Chief Underwriting Officer, up to" {...limit('cuo')} />
-      <NumberField
-        label="Refer when insured value is above"
-        hint="Leave empty to switch this off."
-        isMoney
-        value={rules.insuredValueLimit}
-        onChange={onChange && ((insuredValueLimit) => onChange({ ...rules, insuredValueLimit }))}
-      />
+      <NumberField label="Senior underwriter, up to" {...limit('senior')} />
+    </section>
+  );
+}
+
+function BuildingTypes({ rules, onChange }: SectionProps) {
+  const setAccepted = (id: string, isAccepted: boolean) =>
+    onChange?.({
+      ...rules,
+      buildingTypes: rules.buildingTypes.map((type) =>
+        type.id === id ? { ...type, isAccepted } : type,
+      ),
+    });
+  return (
+    <section className="mt-8">
+      <h2>Building types we accept</h2>
+      <ul>
+        {rules.buildingTypes.map(({ id, label, isAccepted }) => (
+          <li key={id}>
+            <label className="flex items-center gap-3 py-1.5">
+              <input
+                type="checkbox"
+                className={RADIO}
+                checked={isAccepted}
+                disabled={!onChange}
+                onChange={(e) => setAccepted(id, e.target.checked)}
+              />
+              {label}
+            </label>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function States({ rules, onChange }: SectionProps) {
+  const refused = Object.keys(STATE_NAMES).filter((state) => !rules.states.includes(state));
+  const nameOf = (states: string[]) => states.map((state) => STATE_NAMES[state]).join(', ');
+  if (!onChange) {
+    return (
+      <section className="mt-8">
+        <h2>States we do not accept</h2>
+        <p>{nameOf(refused) || 'None. Every state is accepted.'}</p>
+      </section>
+    );
+  }
+  const toggle = (state: string) =>
+    onChange({
+      ...rules,
+      states: rules.states.includes(state)
+        ? rules.states.filter((other) => other !== state)
+        : [...rules.states, state],
+    });
+  return (
+    <section className="mt-8">
+      <h2>States we accept</h2>
+      <ul className="grid grid-cols-2 gap-x-4 text-base sm:grid-cols-3">
+        {Object.entries(STATE_NAMES).map(([state, name]) => (
+          <li key={state}>
+            <label className="flex items-center gap-2 py-1">
+              <input
+                type="checkbox"
+                className={RADIO}
+                checked={rules.states.includes(state)}
+                onChange={() => toggle(state)}
+              />
+              {name}
+            </label>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -174,8 +239,12 @@ function Editor({ view, canEdit }: { view: RulesView; canEdit: boolean }) {
         <div>
           <Limits {...section} />
           <Referrals {...section} />
+          <BuildingTypes {...section} />
         </div>
-        <AppetiteTable {...section} />
+        <div>
+          <AppetiteTable {...section} />
+          <States {...section} />
+        </div>
       </div>
       {canEdit && (
         <div className={`${SHEET} mt-6 max-w-155`}>

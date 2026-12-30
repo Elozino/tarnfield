@@ -78,7 +78,7 @@ export class ScriptedProvider implements ModelProvider {
     };
     for (const d of this.docs(user)) {
       for (const line of d.text.split('\n')) {
-        const [, label, value] = /^([^:|]+): (.+)$/.exec(line) ?? [];
+        const [, label, value] = /^([^:|]+)(?:: | \| )(.+)$/.exec(line) ?? [];
         const field = label ? LABELS[label] : undefined;
         if (field && value) out.facts.push({ field, value, documentId: d.id, quote: line });
         const built = /^(.+) year built: (\d{4})$/.exec(line);

@@ -10,7 +10,7 @@ export interface AgentDocument {
 }
 
 /** Bump when a prompt changes, so a record shows which wording produced it. */
-export const PROMPT_VERSION = '2026-12-30.1';
+export const PROMPT_VERSION = '2026-12-30.2';
 
 export const AGENT_NAMES = {
   reader: 'Reading agent',

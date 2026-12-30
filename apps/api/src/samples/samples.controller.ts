@@ -1,10 +1,12 @@
-import { Controller, Get, HttpCode, NotFoundException, Param, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, NotFoundException, Param, Post, Res } from '@nestjs/common';
 import { IdSchema, can, Permission, type Person, type SampleView } from '@tarnfield/shared';
 import { CurrentPerson, Needs } from '../auth/decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { SubmissionQueriesService } from '../submissions/submission-queries.service.js';
 import { SubmissionsService } from '../submissions/submissions.service.js';
-import { SAMPLES } from './samples.js';
+import { sendFile } from '../common/send-file.js';
+import { readSampleFile, sampleFileNames, SAMPLES } from './samples.js';
+import type { Response } from 'express';
 
 /** Stands in for brokers, so the product can be tried without a real mailbox. */
 @Controller('samples')
@@ -22,8 +24,22 @@ export class SamplesController {
       shows,
       brokerName,
       subject,
+      files: sampleFileNames(id),
       test: can(role, Permission.seeAdvice) ? { expected, last: lastRuns.get(id) ?? null } : null,
     }));
+  }
+
+  /** So that anyone can open what the agents were given, or use it to make up their own. */
+  @Get(':sampleId/files/:name')
+  async file(
+    @Param('sampleId') sampleId: string,
+    @Param('name') name: string,
+    @Res() response: Response,
+  ) {
+    const isKnown = SAMPLES.some(({ id }) => id === sampleId);
+    if (!isKnown || !sampleFileNames(sampleId).includes(name))
+      throw new NotFoundException('There is no such file.');
+    sendFile(response, { name, original: await readSampleFile(sampleId, name) });
   }
 
   @Post(':sampleId')
@@ -38,6 +54,6 @@ export class SamplesController {
   @HttpCode(204)
   @Needs(Permission.workFiles)
   reply(@CurrentPerson() person: Person, @Param('id', new ZodValidationPipe(IdSchema)) id: string) {
-    return this.submissions.reply(id, null, `Added by ${person.name}`);
+    return this.submissions.replyWithSample(id, `Added by ${person.name}`);
   }
 }

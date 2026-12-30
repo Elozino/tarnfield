@@ -19,7 +19,6 @@ export function recommend(
     checks: Check[];
     findings: Finding[];
     insuredValue: number;
-    indicativePremium: number;
   },
 ) {
   return model.ask({

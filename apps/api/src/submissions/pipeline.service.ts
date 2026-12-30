@@ -8,9 +8,7 @@ import {
   FactStatus,
   findGaps,
   type Gap,
-  indicativePremium,
-  mustRefer,
-  numberOf,
+  isException,
   type PreparedFacts,
   PreparationStep,
   type Reason,
@@ -31,13 +29,16 @@ import type { ModelProvider } from '../ai/model-provider.js';
 import { type Database, InjectDb } from '../database/database.module.js';
 import { corrections, documents, people, submissions } from '../database/schema.js';
 import { RulesService } from '../rules/rules.service.js';
+import { DOCUMENT_TEXT } from './document-text.js';
 import { AgentRunsService } from './agent-runs.service.js';
 import { type Prepared, PreparationsService } from './preparations.service.js';
+
+type DocumentText = Omit<typeof documents.$inferSelect, 'original'>;
 
 /** A submission once its documents have been read, on its way through the rest of the steps. */
 interface OpenFile {
   submission: typeof submissions.$inferSelect;
-  documents: (typeof documents.$inferSelect)[];
+  documents: DocumentText[];
   /** Records every answer it gives. */
   model: ModelProvider;
   rules: Rules;
@@ -86,7 +87,7 @@ export class PipelineService {
   /** Step 1: an agent reads the documents, and code checks each value against them. */
   private async read(submission: OpenFile['submission']): Promise<OpenFile> {
     const files = await this.db
-      .select()
+      .select(DOCUMENT_TEXT)
       .from(documents)
       .where(eq(documents.submissionId, submission.id))
       .orderBy(asc(documents.createdAt), asc(documents.id));
@@ -128,7 +129,7 @@ export class PipelineService {
     };
   }
 
-  /** Step 2, when something is missing: an agent asks the broker, unless the email needs a look. */
+  /** Step 2, when something is missing: an agent drafts the email, and a person sends it. */
   private async askBroker(file: OpenFile): Promise<Prepared> {
     const { submission, insuredName, gaps, model } = file;
     await this.startStep(submission.id, PreparationStep.ask);
@@ -137,20 +138,16 @@ export class PipelineService {
       insuredName,
       gaps,
     });
-    const heldReason = emailProblem(email, gaps);
     return {
       insuredName,
-      ...(heldReason
-        ? {
-            status: SubmissionStatus.needs_check,
-            headline: 'The email to the broker needs a look before it goes',
-          }
-        : {
-            status: SubmissionStatus.needs_info,
-            headline: `Waiting for ${counted(gaps.length, 'detail', 'details')} from the broker`,
-          }),
+      status: SubmissionStatus.needs_check,
+      headline: `${counted(gaps.length, 'detail is', 'details are')} missing. The email to the broker is ready to approve`,
       preparation: withoutAdvice(file),
-      email: { ...email, heldReason, missing: gaps.map(({ label }) => label) },
+      draft: {
+        ...email,
+        warning: emailProblem(email, gaps),
+        missing: gaps.map(({ label }) => label),
+      },
     };
   }
 
@@ -162,17 +159,12 @@ export class PipelineService {
       this.findPrior(submission.id, name),
     );
     const checks = runChecks(facts, findings, rules, new Date());
-    const premium = indicativePremium(
-      { classId: facts.classId, insuredValue, revenue: numberOf(facts.scalars.annualRevenue) ?? 0 },
-      rules,
-    );
     await this.startStep(submission.id, PreparationStep.advise);
     const { data: advice } = await recommend(model, {
       facts,
       checks,
       findings,
       insuredValue,
-      indicativePremium: premium,
     });
     const isNew = submission.assignedRole === Role.underwriter;
     return {
@@ -188,8 +180,7 @@ export class PipelineService {
         summary: advice.summary,
         reasons: withKnownBasis(advice.reasons, facts, checks),
         concerns: withKnownBasis(advice.concerns, facts, checks),
-        indicativePremium: premium,
-        requiredRole: roleForQuote({ premium, insuredValue, mustRefer: mustRefer(checks) }, rules),
+        requiredRole: roleForQuote({ insuredValue, isException: isException(checks) }, rules),
       },
     };
   }

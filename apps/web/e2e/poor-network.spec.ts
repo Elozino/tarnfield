@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { decide, openSample, signIn } from './helpers';
 
-const REASON = 'The premium is above my limit.';
+const REASON = 'The insured value is above my limit.';
 
 test.beforeEach(({ page }) => signIn(page, 'Leon Fisk'));
 
@@ -48,7 +48,7 @@ test('shows what was saved when the answer to a decision is lost', async ({ page
     await route.abort();
   });
   await decide(page, 'Refer', REASON);
-  await expect(page.getByText('In approval with the Underwriting manager')).toBeVisible();
+  await expect(page.getByText('In approval with the Senior underwriter')).toBeVisible();
 });
 
 test('keeps one broken page from taking the others down', async ({ page }) => {

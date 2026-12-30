@@ -1,7 +1,7 @@
 import { isOpenForDecision, type QueueItem } from '@tarnfield/shared';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { age, usd } from '@/lib/format';
+import { age, shortDay, usd } from '@/lib/format';
 import { ARRIVES, delay } from './frame';
 import { StatusText, Verdict } from './labels';
 
@@ -37,11 +37,12 @@ export function SubmissionRow({
           {recommendation ? (
             <>
               <Verdict action={recommendation} />
-              <span>{usd(item.indicativePremium)} a year</span>
+              <span>{usd(item.insuredValue)} insured</span>
             </>
           ) : (
             <StatusText status={item.status} />
           )}
+          {item.startDate && <span>Starts {shortDay(item.startDate)}</span>}
           <span>{age(item.receivedAt)}</span>
         </span>
       </Link>

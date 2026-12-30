@@ -1,13 +1,11 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   can,
-  canSeeFile,
   DocumentKind,
   Permission,
   type QueueItem,
   type QueueView,
   type Role,
-  ROLE_LABEL,
   type SubmissionDetail,
   SubmissionStatus,
 } from '@tarnfield/shared';
@@ -38,6 +36,7 @@ import {
   submissions,
 } from '../database/schema.js';
 import { SAMPLES } from '../samples/samples.js';
+import { DOCUMENT_TEXT } from './document-text.js';
 import { detailFor, rowFor } from './visible-to.js';
 
 const iso = <T extends { createdAt: Date }>(row: T) => ({
@@ -46,12 +45,6 @@ const iso = <T extends { createdAt: Date }>(row: T) => ({
 });
 
 const CLOSED = [SubmissionStatus.quoted, SubmissionStatus.declined];
-/** `canSeeFile`, for a whole list. */
-const visibleTo = (role: Role) =>
-  can(role, Permission.seeAllFiles)
-    ? undefined
-    : or(sql`${submissions.assignedRole} = ${role}`, inArray(submissions.status, CLOSED));
-
 /** Everything the screens and the record read. Nothing here changes anything. */
 @Injectable()
 export class SubmissionQueriesService {
@@ -85,7 +78,8 @@ export class SubmissionQueriesService {
         assignedRole: submission.assignedRole,
         headline: submission.headline,
         recommendation: preparation?.recommendation ?? null,
-        indicativePremium: preparation?.indicativePremium ?? null,
+        insuredValue: preparation?.insuredValue || null,
+        startDate: preparation?.facts.scalars.effectiveDate?.value ?? null,
         requiredRole: preparation?.requiredRole ?? null,
       });
     });
@@ -96,7 +90,7 @@ export class SubmissionQueriesService {
     const rows = await this.db
       .select()
       .from(submissions)
-      .where(and(notInArray(submissions.status, CLOSED), visibleTo(role)))
+      .where(notInArray(submissions.status, CLOSED))
       .orderBy(
         sql`case ${submissions.status} when 'in_approval' then 0 when 'ready' then 1 else 2 end`,
         asc(submissions.receivedAt),
@@ -138,16 +132,13 @@ export class SubmissionQueriesService {
       .select()
       .from(submissions)
       .where(
-        and(
-          visibleTo(role),
-          text
-            ? or(
-                ilike(submissions.insuredName, like),
-                ilike(submissions.brokerName, like),
-                sql`'TCI-' || ${submissions.number} ilike ${like}`,
-              )
-            : undefined,
-        ),
+        text
+          ? or(
+              ilike(submissions.insuredName, like),
+              ilike(submissions.brokerName, like),
+              sql`'TCI-' || ${submissions.number} ilike ${like}`,
+            )
+          : undefined,
       )
       .orderBy(desc(submissions.receivedAt))
       .limit(100);
@@ -157,8 +148,6 @@ export class SubmissionQueriesService {
   async detail(id: string, role: Role): Promise<SubmissionDetail> {
     const [submission] = await this.db.select().from(submissions).where(eq(submissions.id, id));
     if (!submission) throw new NotFoundException('There is no such submission.');
-    if (!canSeeFile(role, submission))
-      throw new ForbiddenException(`This file has not been referred to the ${ROLE_LABEL[role]}.`);
     const [item] = await this.items(role, [submission]);
     const [prep] = await this.db
       .select()
@@ -167,7 +156,7 @@ export class SubmissionQueriesService {
       .orderBy(desc(preparations.version))
       .limit(1);
     const docs = await this.db
-      .select()
+      .select(DOCUMENT_TEXT)
       .from(documents)
       .where(eq(documents.submissionId, id))
       .orderBy(asc(documents.createdAt));
@@ -247,6 +236,16 @@ export class SubmissionQueriesService {
         },
       ]),
     );
+  }
+
+  /** A file exactly as the broker sent it. */
+  async originalFile(submissionId: string, documentId: string) {
+    const [file] = await this.db
+      .select({ name: documents.name, original: documents.original })
+      .from(documents)
+      .where(and(eq(documents.id, documentId), eq(documents.submissionId, submissionId)));
+    if (!file?.original) throw new NotFoundException('There is no such file.');
+    return { name: file.name, original: file.original };
   }
 
   /** Everything behind one submission, for a regulator or internal audit. */
