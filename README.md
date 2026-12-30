@@ -119,7 +119,16 @@ The limits still apply to the last two rows: a file with a reason to refer goes 
 
 ## Run it
 
-You need Node 22, pnpm and Docker (or your own Postgres).
+**With Docker alone.** This starts the app and its database:
+
+```bash
+cp .env.example .env         # add a session secret and your Claude API key
+docker compose up --build    # http://localhost:3000
+```
+
+`docker compose down` stops both and clears the database. The image is for local use: the live site is built from the source instead (see [Put it online](#put-it-online)).
+
+**To work on the code**, you need Node 22, pnpm and Docker (or your own Postgres).
 
 ```bash
 pnpm install

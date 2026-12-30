@@ -35,3 +35,25 @@ jobs:
       - run: pnpm test:e2e
       - run: pnpm --filter @tarnfield/web exec playwright install --with-deps chromium
       - run: pnpm test:screens
+
+  # The image is for running the app locally, so nothing else would notice if it broke.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the app and its database
+        run: |
+          cp .env.example .env
+          echo AGENT_MODE=scripted >> .env
+          docker compose up --build --detach --wait
+      - name: Sign in and find the samples
+        run: |
+          curl --fail --silent http://localhost:3000/ | grep '<div id="root">'
+          curl --fail --silent --cookie-jar cookies --json \
+            '{"email":"leon@tarnfield.example","password":"tarnfield-demo"}' \
+            http://localhost:3000/api/session
+          curl --fail --silent --cookie cookies http://localhost:3000/api/submissions |
+            jq --exit-status '.items | length == 10'
+      - if: failure()
+        run: docker compose logs

@@ -1,3 +1,4 @@
+# `pnpm infra:up` starts the database alone. `docker compose up --build` starts the app as well.
 services:
   db:
     image: postgres:16-alpine
@@ -9,3 +10,16 @@ services:
       test: ['CMD-SHELL', 'pg_isready -U postgres']
       interval: 2s
       retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside Docker the database goes by its service name, whatever .env says.
+      DATABASE_URL: postgres://postgres@db:5432/tarnfield
+      PORT: 3000
+    ports: ['127.0.0.1:3000:3000']
