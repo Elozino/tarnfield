@@ -4,7 +4,7 @@ AI agents prepare each broker submission. A person makes every decision to quote
 
 Built for the Lyzr challenge. Tarnfield Commercial Insurance is fictional, and so is every submission here.
 
-> **The live demo runs until January 16, 2027.** It uses a paid Claude key, database and server, set up only for this review. They will be revoked after that date. No keys or passwords are in this repository. To run it later, use your own (see [Run it](#run-it)).
+> **The live demo runs until January 16, 2027.** It uses a paid Claude key, set up only for this review, with its own database and server. They will be revoked after that date. The server is on a free plan and sleeps when nobody is using it, so the first visit can take about a minute. No keys or passwords are in this repository. To run it later, use your own (see [Run it](#run-it)).
 
 ## The problem
 
