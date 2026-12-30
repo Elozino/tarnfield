@@ -233,9 +233,8 @@ export type SampleOutcome = Action | 'ask';
 
 export interface SampleView {
   id: string;
+  company: string;
   shows: string;
-  brokerName: string;
-  subject: string;
   files: string[];
   /** What should happen and what last did, for roles that may see recommendations. */
   test: {

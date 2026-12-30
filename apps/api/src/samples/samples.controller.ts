@@ -19,11 +19,10 @@ export class SamplesController {
   @Get()
   async list(@CurrentPerson() { role }: Person): Promise<SampleView[]> {
     const lastRuns = await this.queries.lastSampleRuns();
-    return SAMPLES.map(({ id, shows, brokerName, subject, expected }) => ({
+    return SAMPLES.map(({ id, company, shows, expected }) => ({
       id,
+      company,
       shows,
-      brokerName,
-      subject,
       files: sampleFileNames(id),
       test: can(role, Permission.seeAdvice) ? { expected, last: lastRuns.get(id) ?? null } : null,
     }));

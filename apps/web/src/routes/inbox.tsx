@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { SampleOutcome, SampleView } from '@tarnfield/shared';
+import type { SampleView } from '@tarnfield/shared';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON, TEXT_LINK } from '@/components/buttons';
@@ -7,6 +7,7 @@ import { FilePicker } from '@/components/file-picker';
 import { TextField } from '@/components/form';
 import { COLUMNS, LIST, Page, Problem, SHEET } from '@/components/frame';
 import { Tick } from '@/components/icons';
+import { Verdict } from '@/components/labels';
 import { SamplesSkeleton } from '@/components/loading';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
@@ -17,32 +18,72 @@ interface Created {
   id: string;
 }
 const EMPTY = { brokerName: '', brokerEmail: '', subject: '', body: '' };
+const TYPE: Record<string, string> = { '.pdf': 'PDF', '.xlsx': 'Excel' };
 
 function useOpenSubmission() {
   const navigate = useNavigate();
   return ({ id }: Created) => void navigate(`/submissions/${id}`);
 }
 
-const OUTCOME: Record<SampleOutcome, string> = {
-  quote: 'recommend a quote',
-  decline: 'recommend a decline',
-  refer: 'recommend a referral',
-  ask: 'draft an email asking for details',
-};
-
 /** What should happen, and what really did the last time. */
 const TestResult = ({ expected, last }: NonNullable<SampleView['test']>) => (
-  <span className="mt-1 block text-sm">
-    Should {OUTCOME[expected]}.{' '}
+  <p className="mt-3 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+    <span>
+      Expected: <Verdict action={expected} />
+    </span>
     {last &&
       (last.outcome === expected ? (
         <span className="inline-flex items-center gap-1 text-quote">
-          <Tick /> It did, in {plural(last.seconds, 'second')}.
+          <Tick /> Correct last time, in {plural(last.seconds, 'second')}
         </span>
       ) : (
-        <span className="text-refer">Last time it chose to {OUTCOME[last.outcome]}.</span>
+        <span>
+          Last time: <Verdict action={last.outcome} />
+        </span>
       ))}
-  </span>
+  </p>
+);
+
+/** Opens a sample's file. Its name and type stay together when the line wraps. */
+function SampleFile({ sampleId, name }: { sampleId: string; name: string }) {
+  const dot = name.lastIndexOf('.');
+  return (
+    <a
+      href={`/api/samples/${sampleId}/files/${encodeURIComponent(name)}`}
+      className="py-1 whitespace-nowrap"
+    >
+      <span className={TEXT_LINK}>{name.slice(0, dot)}</span>{' '}
+      <span className="text-xs text-soft">{TYPE[name.slice(dot)]}</span>
+    </a>
+  );
+}
+
+interface SampleRowProps {
+  sample: SampleView;
+  isBusy: boolean;
+  isSending: boolean;
+  onSend: () => void;
+}
+
+const SampleRow = ({ sample, isBusy, isSending, onSend }: SampleRowProps) => (
+  <li className="p-5">
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <h3 className="mt-0 mb-1">{sample.company}</h3>
+        <p className="mb-0 text-soft">{sample.shows}</p>
+      </div>
+      <button className={SECONDARY_BUTTON} disabled={isBusy} onClick={onSend}>
+        {isSending ? 'Sending…' : 'Send in'}
+        <span className="sr-only"> {sample.company}</span>
+      </button>
+    </div>
+    {sample.test && <TestResult {...sample.test} />}
+    <div className="mt-1.5 flex flex-wrap gap-x-5 text-sm">
+      {sample.files.map((name) => (
+        <SampleFile key={name} sampleId={sample.id} name={name} />
+      ))}
+    </div>
+  </li>
 );
 
 function Samples() {
@@ -59,35 +100,14 @@ function Samples() {
       {samples.isPending && <SamplesSkeleton />}
       {samples.data && (
         <ul className={LIST}>
-          {samples.data.map(({ id, subject, brokerName, shows, files, test }) => (
-            <li key={id} className="flex items-center justify-between gap-4 px-5 py-3">
-              <span>
-                <strong className="block">{subject}</strong>
-                <span className="block text-sm text-soft">
-                  {brokerName}. {shows}.
-                </span>
-                <span className="block text-sm text-soft">
-                  Files:{' '}
-                  {files.map((name) => (
-                    <a
-                      key={name}
-                      href={`/api/samples/${id}/files/${encodeURIComponent(name)}`}
-                      className={`${TEXT_LINK} mr-2`}
-                    >
-                      {name}
-                    </a>
-                  ))}
-                </span>
-                {test && <TestResult {...test} />}
-              </span>
-              <button
-                className={SECONDARY_BUTTON}
-                disabled={send.isPending}
-                onClick={() => send.mutate(id)}
-              >
-                Send in
-              </button>
-            </li>
+          {samples.data.map((sample) => (
+            <SampleRow
+              key={sample.id}
+              sample={sample}
+              isBusy={send.isPending}
+              isSending={send.isPending && send.variables === sample.id}
+              onSend={() => send.mutate(sample.id)}
+            />
           ))}
         </ul>
       )}

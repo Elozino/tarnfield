@@ -87,12 +87,16 @@ export const SamplesSkeleton = () => (
   <Region>
     <span className={`block ${LIST}`}>
       {times(8, (i) => (
-        <span key={i} className="flex items-center justify-between gap-4 px-5 py-4">
-          <span className="grow space-y-2.5">
-            <Bar className="h-4.5 w-56" />
-            <Bar className="h-3.5 w-72" />
+        <span key={i} className="block space-y-4 p-5">
+          <span className="flex items-start justify-between gap-4">
+            <span className="grow space-y-2.5">
+              <Bar className="h-4.5 w-40" />
+              <Bar className="h-3.5 w-56 max-w-full" />
+            </span>
+            <Bar className="h-10 w-20 shrink-0" />
           </span>
-          <Bar className="h-10 w-20 shrink-0" />
+          <Bar className="h-3.5 w-64 max-w-full" />
+          <Bar className="h-7 w-80 max-w-full" />
         </span>
       ))}
     </span>

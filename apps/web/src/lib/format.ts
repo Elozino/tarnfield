@@ -1,4 +1,11 @@
-import { Action, type Fact, MONEY_FIELDS, ScalarField, SubmissionStatus } from '@tarnfield/shared';
+import {
+  Action,
+  type Fact,
+  MONEY_FIELDS,
+  type SampleOutcome,
+  ScalarField,
+  SubmissionStatus,
+} from '@tarnfield/shared';
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -18,6 +25,11 @@ export const ACTION_LABEL: Record<Action, string> = {
   quote: 'Quote',
   decline: 'Decline',
   refer: 'Refer',
+};
+/** A sample can also lead to an email instead of a recommendation. */
+export const OUTCOME_LABEL: Record<SampleOutcome, string> = {
+  ...ACTION_LABEL,
+  ask: 'Ask the broker',
 };
 
 export const usd = (amount: number | null | undefined) =>

@@ -1,7 +1,8 @@
-import { type Action, SubmissionStatus } from '@tarnfield/shared';
-import { ACTION_LABEL, STATUS_LABEL } from '@/lib/format';
+import { type SampleOutcome, SubmissionStatus } from '@tarnfield/shared';
+import { OUTCOME_LABEL, STATUS_LABEL } from '@/lib/format';
 
-const VERDICT: Record<Action, string> = {
+const VERDICT: Record<SampleOutcome, string> = {
+  ask: 'bg-desk text-ink-soft',
   quote: 'bg-quote-tint text-quote',
   refer: 'bg-refer-tint text-refer',
   decline: 'bg-decline-tint text-decline',
@@ -15,9 +16,9 @@ const STATUS: Partial<Record<SubmissionStatus, string>> = {
   declined: 'text-decline',
 };
 
-export const Verdict = ({ action }: { action: Action }) => (
+export const Verdict = ({ action }: { action: SampleOutcome }) => (
   <span className={`inline-block rounded-btn px-2 py-0.5 font-medium ${VERDICT[action]}`}>
-    {ACTION_LABEL[action]}
+    {OUTCOME_LABEL[action]}
   </span>
 );
 /** Pulses while an agent is at work. */

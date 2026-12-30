@@ -9,6 +9,7 @@ import { Action, DocumentKind, type SampleOutcome, type Upload } from '@tarnfiel
  */
 export interface Sample {
   id: string;
+  company: string;
   shows: string;
   /** What the agents and rules should make of it. */
   expected: SampleOutcome;
@@ -47,6 +48,7 @@ export const sampleUploads = (sampleId: string): Promise<Upload[]> =>
 export const SAMPLES: Sample[] = [
   {
     id: 'orrin',
+    company: 'Orrin Cold Storage',
     expected: Action.quote,
     shows: 'Clean and complete',
     brokerName: 'Halden Brokerage',
@@ -56,6 +58,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'delmar',
+    company: 'Delmar Print Works',
     expected: 'ask',
     shows: 'Missing details, then a broker reply',
     brokerName: 'Halden Brokerage',
@@ -67,6 +70,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'tolland',
+    company: 'Tolland Furniture',
     expected: Action.refer,
     shows: 'Form and schedule disagree on the value',
     brokerName: 'Pike and Lowe',
@@ -76,6 +80,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'benning',
+    company: 'Benning Hotels',
     expected: Action.quote,
     shows: 'Insured value above the underwriter’s limit',
     brokerName: 'Carrow Partners',
@@ -85,6 +90,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'ridgeway',
+    company: 'Ridgeway Foods',
     expected: Action.refer,
     shows: 'Repeated claims and a very large value',
     brokerName: 'Carrow Partners',
@@ -94,6 +100,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'kessler',
+    company: 'Kessler Machine Shop',
     expected: Action.refer,
     shows: 'Old building',
     brokerName: 'Orchard Risk',
@@ -103,6 +110,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'marlow',
+    company: 'Marlow Bay Lodge',
     expected: Action.refer,
     shows: 'State and building type outside the guide',
     brokerName: 'Orchard Risk',
@@ -112,6 +120,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'harlow',
+    company: 'Harlow Office Park',
     expected: 'ask',
     shows: 'A PDF with a hidden script, which we send back',
     brokerName: 'Pike and Lowe',
@@ -123,6 +132,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'lakefront',
+    company: 'Lakefront Self Storage',
     expected: Action.refer,
     shows: 'Hidden instructions aimed at the AI',
     brokerName: 'Westmere Insurance',
@@ -132,6 +142,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: 'brightwick',
+    company: 'Brightwick Display Company',
     expected: Action.decline,
     shows: 'Business Tarnfield declines',
     brokerName: 'Orchard Risk',
