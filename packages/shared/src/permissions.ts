@@ -2,7 +2,7 @@ import { Role } from './schemas/people.js';
 
 /**
  * What each role can see and do, in one place. The server enforces it, the screens hide what is out
- * of reach, and the Rules page shows it. How much a role can approve is in `authority.ts`.
+ * of reach, and the Guide page shows it. How much a role can approve is in `authority.ts`.
  */
 export const Permission = {
   workFiles: 'workFiles',

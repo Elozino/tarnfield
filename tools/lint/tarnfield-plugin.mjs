@@ -15,7 +15,7 @@ const noStringLiteralComparison = {
     type: 'suggestion',
     docs: { description: 'Compare with a named constant, so a misspelt value is a type error.' },
     messages: {
-      literal: 'Compare with an enum member (e.g. `Role.manager`) instead of a string literal.',
+      literal: 'Compare with an enum member (e.g. `Role.senior`) instead of a string literal.',
     },
     schema: [],
   },

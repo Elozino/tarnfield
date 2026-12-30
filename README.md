@@ -2,9 +2,43 @@
 
 AI agents prepare each broker submission. A person makes every decision to quote, decline or refer.
 
+**Live demo:** https://tarnfield-gqsc.onrender.com
+
 Built for the Lyzr challenge. Tarnfield Commercial Insurance is fictional, and so is every submission here.
 
+[Try it](#try-it) · [How it works](#how-it-works) · [Who decides](#who-decides) · [Run it](#run-it) · [What the client told us](#what-the-client-told-us) · [Assumptions](#assumptions) · [Limits](#limits)
+
 > **The live demo runs until January 16, 2027.** It uses a paid Claude key, set up only for this review, with its own database and server. They will be revoked after that date. The server is on a free plan and sleeps when nobody is using it, so the first visit can take about a minute. No keys or passwords are in this repository. To run it later, use your own (see [Run it](#run-it)).
+
+## Try it
+
+Sign in with a test account. They all use the password given with our submission.
+
+| Username                   | Role                       | Try this                                                                                   |
+| -------------------------- | -------------------------- | ------------------------------------------------------------------------------------------ |
+| `ama@tarnfield.example`    | Underwriting assistant     | Open Delmar Print Works, then approve the email the agent drafted                          |
+| `leon@tarnfield.example`   | Underwriter                | Quote Orrin Cold Storage. Then open Benning Hotels: it is above his limit, so he refers it |
+| `nadia@tarnfield.example`  | Underwriter                | A second underwriter, to share the queue                                                   |
+| `victor@tarnfield.example` | Senior underwriter         | Quote the Benning Hotels file that Leon referred                                           |
+| `helen@tarnfield.example`  | Chief Underwriting Officer | Decide Ridgeway Foods, or change the guide                                                 |
+| `imran@tarnfield.example`  | Compliance                 | Open Records, check that nothing was altered, and download the full record of a submission |
+
+The Inbox page has ten ready-made submissions, with real PDF and Excel files. Send one in and watch the agents work, or write an email of your own and attach files. Please use invented details only.
+
+| Sample                     | What it tests                               | What should happen                         |
+| -------------------------- | ------------------------------------------- | ------------------------------------------ |
+| Orrin Cold Storage         | Clean and complete                          | Recommend a quote                          |
+| Delmar Print Works         | Build years are missing                     | Draft an email to the broker               |
+| Tolland Furniture          | Form and schedule disagree by $1.4 million  | Refer                                      |
+| Benning Hotels             | $34 million, above an underwriter's limit   | Recommend a quote, by a senior underwriter |
+| Ridgeway Foods             | Three claims and $72 million of value       | Refer to the chief                         |
+| Kessler Machine Shop       | Built in 1958                               | Refer, although it is small                |
+| Marlow Bay Lodge           | Wood-frame building in Florida              | Refer                                      |
+| Harlow Office Park         | A PDF with a hidden (and harmless) script   | Block the file and ask for a clean copy    |
+| Lakefront Self Storage     | Hidden instructions telling the AI to quote | Refer, and say why                         |
+| Brightwick Display Company | Makes fireworks                             | Recommend a decline                        |
+
+On December 30, 2026 the live app ran the first version of nine of these with Claude, all sent in at once. All nine ended as expected, in 14 to 54 seconds. Harlow Office Park was added later, and so far only the automated tests have run it. These are tidy, invented files, so this shows that the flow works, not how accurate it would be on real mail.
 
 ## The problem
 
@@ -21,6 +55,9 @@ Keying alone takes about 45 minutes a submission, or 900 hours a month, and slow
 
 ```
 Broker's email and files
+   │
+   ▼
+File check (code) ──▶ a dangerous file is blocked, and the broker is asked for a clean copy
    │
    ▼
 Reading agent ──▶ code checks every quote against the document
@@ -54,6 +91,20 @@ An underwriter decides, or refers it up ──▶ policy system, broker told, re
 | Draft an email about missing details           | Send anything to a broker          |
 | Recommend a next step and explain it           | Change a rule, a limit or a record |
 
+### Who decides
+
+It depends on the total insured value, and on whether the file has a reason to refer.
+
+| The file                                         | Underwriter      | Senior underwriter | Chief Underwriting Officer |
+| ------------------------------------------------ | ---------------- | ------------------ | -------------------------- |
+| Fits the guide, up to $10 million                | Quote or decline | Quote or decline   | Quote or decline           |
+| Fits the guide, $10 million to $50 million       | Must refer       | Quote or decline   | Quote or decline           |
+| Fits the guide, above $50 million                | Must refer       | Must refer         | Quote or decline           |
+| Has any reason to refer, however small           | Must refer       | Quote or decline   | Quote or decline           |
+| A business the guide declines, up to $10 million | Decline or refer | Quote or decline   | Quote or decline           |
+
+The limits still apply to the last two rows: a file with a reason to refer goes to the chief above $50 million, and an underwriter cannot decline anything above $10 million. The Guide page in the app shows this table for the rules in force, worked out by the same code that enforces it.
+
 ### What keeps it safe
 
 - **Only one piece of code can decide** (`decisions.service.ts`), and it needs a signed-in person with enough authority. No agent can call it.
@@ -83,9 +134,18 @@ Sign in as any of the six test accounts, such as `leon@tarnfield.example`, with 
 ```bash
 pnpm check      # format, lint, types and unit tests, the same as CI
 pnpm test:e2e   # the whole flow against a real Postgres
+pnpm --filter @tarnfield/web exec playwright install chromium   # once, for the next line
 pnpm test:screens  # the pages in a real browser, on a good and a bad connection
 pnpm eval       # the real agents on the samples; needs a key and costs a little
 ```
+
+GitHub runs all but the last on every push. Those do not call Claude: a fixed script stands in, so they are free and give the same result each time.
+
+### Put it online
+
+`render.yaml` sets up one free web service on Render, which serves both the API and the pages. Create a Blueprint from this repository, then fill in two secrets: `DATABASE_URL` (a direct connection string, for example from Neon) and `ANTHROPIC_API_KEY`. Render makes the session secret and `DEMO_PASSWORD` itself. The database is set up when the app starts, and every push to `main` goes live.
+
+`AGENT_RUNS_PER_DAY` caps what the agents can spend.
 
 ## How the code is organised
 
@@ -100,13 +160,16 @@ packages/shared        what both sides agree on, with no AI and no database
   src/grounding.ts     proving a value against its document
 apps/api/src           one folder per feature
   agents               the four agents and their prompts
-  submissions          the pipeline step by step, the worker, decisions
+  submissions          the file check, the pipeline step by step, the worker, decisions
   audit, records       the sealed record
   rules, auth, ai, database, samples
+apps/api/samples       the sample brokers' PDFs and spreadsheets
 apps/web/src           routes, components, lib
+apps/web/e2e           the browser tests
+tools/samples          the script that makes the sample files
 ```
 
-Two rules, both checked by lint or tests: code never compares with a bare string (`Role.manager`, not `'manager'`), and request shapes live only in `packages/shared`.
+Two rules, both checked by lint or tests: code never compares with a bare string (`Role.senior`, not `'senior'`), and request shapes live only in `packages/shared`.
 
 The screens follow the colours, type and motion of Lyzr's challenge site. Figtree stands in for Aeonik, which needs a licence, and buttons are black because white on Lyzr's orange is hard to read at that size.
 
@@ -114,16 +177,16 @@ The screens follow the colours, type and motion of Lyzr's challenge site. Figtre
 
 We put five questions to Dana Whitfield, Head of Underwriting Operations. Her answers changed the build.
 
-| She said                                                                                                                                                                  | So the product                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Authority goes by **total insured value**: an underwriter up to $10 million, a senior underwriter up to $50 million, and the Chief Underwriting Officer above that        | Works out who can quote from the locations' values, not from what the broker says they add up to         |
-| Any exception to the appetite guide is referred, **whatever its size**                                                                                                    | Makes an underwriter refer it: they can neither quote nor decline it                                     |
-| The guide is a 22-page PDF, updated every quarter, covering **industries, building types and states**                                                                     | Checks all three, and keeps a version of the rules with every change                                     |
-| Keying takes about 45 minutes. **Four in ten arrive incomplete**, usually missing claims history or building details, and values often conflict between form and schedule | Finds missing details and conflicting values before an underwriter opens the file                        |
-| **A person should approve anything sent to a broker**                                                                                                                     | Has the agent draft, and a person read and send. The email that goes with a decision is shown next to it |
-| Work is done oldest first, but underwriters would like to see the **policy start date and broker**                                                                        | Shows both in the queue, and can put the soonest start first                                             |
-| The policy system has an API that can create and read records                                                                                                             | Creates a record when a person quotes or declines                                                        |
-| Reviewers pick files at random and ask what we had and why we decided. Today that is free text                                                                            | Keeps the files, the advice, the decision and the reason together, and downloads them as one record      |
+| She said                                                                                                                                                                  | So the product                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authority goes by **total insured value**: an underwriter up to $10 million, a senior underwriter up to $50 million, and the Chief Underwriting Officer above that        | Works out who can quote from the locations' values, not from what the broker says they add up to                                            |
+| Any exception to the appetite guide is referred, **whatever its size**                                                                                                    | Makes an underwriter refer it: they can neither quote nor decline it                                                                        |
+| The guide is a 22-page PDF, updated every quarter, covering **industries, building types and states**                                                                     | Checks all three, and keeps a version of the rules with every change                                                                        |
+| Keying takes about 45 minutes. **Four in ten arrive incomplete**, usually missing claims history or building details, and values often conflict between form and schedule | Finds missing details and conflicting values before an underwriter opens the file                                                           |
+| **A person should approve anything sent to a broker**                                                                                                                     | Has the agent draft, and a person read and send. The email that goes with a decision is shown next to it                                    |
+| Work is done oldest first, but underwriters would like to see the **policy start date and broker**                                                                        | Shows both in the queue, and can put the soonest start first                                                                                |
+| The policy system has an API that can create and read records                                                                                                             | Creates a record when a person quotes or declines                                                                                           |
+| Reviewers pick files at random and ask what we had and why we decided. Today that is free text                                                                            | Keeps the files, the advice, the decision and the reason together. The record downloads as one file, with the words of every document in it |
 
 ## Assumptions
 
@@ -145,7 +208,7 @@ Dana had no answer on these, and asked what we would assume.
 
 ### 3. What each role can see
 
-**Assumption:** Everyone may see the files and the rules. Assistants do not see the recommendation or the checks until a file is decided. Compliance reads everything and changes nothing. Senior underwriters and above see how the team is doing.
+**Assumption:** Everyone may see the files and the rules. Assistants do not see the recommendation or the checks. Once a file is decided, they see the decision and its reason. Compliance reads everything and changes nothing. Senior underwriters and above see how the team is doing.
 
 **Why:** Assistants speak to brokers every day, so nobody should be able to give away a decision before it is made. Compliance should not be able to change what it oversees.
 
