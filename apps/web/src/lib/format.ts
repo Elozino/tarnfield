@@ -1,0 +1,62 @@
+import { Action, type Fact, MONEY_FIELDS, ScalarField, SubmissionStatus } from '@tarnfield/shared';
+
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+export const STATUS_LABEL: Record<SubmissionStatus, string> = {
+  preparing: 'Being prepared',
+  needs_check: 'Needs a person to check',
+  needs_info: 'Waiting for the broker',
+  ready: 'Ready to decide',
+  in_approval: 'In approval',
+  quoted: 'Quoted',
+  declined: 'Declined',
+  failed: 'Could not be prepared',
+};
+export const ACTION_LABEL: Record<Action, string> = {
+  quote: 'Quote',
+  decline: 'Decline',
+  refer: 'Refer',
+};
+
+export const usd = (amount: number | null | undefined) =>
+  amount === null || amount === undefined
+    ? 'Not known'
+    : `$${Math.round(amount).toLocaleString('en-US')}`;
+
+export const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+/** A calendar date, which is the same day in every time zone. */
+export const day = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+
+export function duration(seconds: number) {
+  if (seconds < MINUTE) return 'under a minute';
+  if (seconds < 90 * MINUTE) return plural(Math.round(seconds / MINUTE), 'minute');
+  if (seconds < 36 * HOUR) return plural(Math.round(seconds / HOUR), 'hour');
+  return plural(Math.round(seconds / DAY), 'day');
+}
+/** How long a file has been here. */
+export function age(iso: string) {
+  const seconds = (Date.now() - new Date(iso).getTime()) / 1000;
+  return seconds < MINUTE ? 'just arrived' : `${duration(seconds)} old`;
+}
+
+export function factValue(fact: Fact) {
+  if (MONEY_FIELDS.includes(fact.field)) return usd(Number(fact.value));
+  return fact.field === ScalarField.effectiveDate ? day(fact.value) : fact.value;
+}

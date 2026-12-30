@@ -1,0 +1,23 @@
+import { Module } from '@nestjs/common';
+import { AiModule } from '../ai/ai.module.js';
+import { RulesModule } from '../rules/rules.module.js';
+import { DecisionsService } from './decisions.service.js';
+import { PipelineService } from './pipeline.service.js';
+import { SubmissionQueriesService } from './submission-queries.service.js';
+import { SubmissionsController } from './submissions.controller.js';
+import { SubmissionsService } from './submissions.service.js';
+import { SubmissionsWorker } from './submissions.worker.js';
+
+@Module({
+  imports: [AiModule, RulesModule],
+  controllers: [SubmissionsController],
+  providers: [
+    SubmissionsService,
+    SubmissionQueriesService,
+    DecisionsService,
+    PipelineService,
+    SubmissionsWorker,
+  ],
+  exports: [SubmissionsService, SubmissionQueriesService],
+})
+export class SubmissionsModule {}

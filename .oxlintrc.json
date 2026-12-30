@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "import", "react", "react-perf", "jsx-a11y"],
+  "jsPlugins": ["./tools/lint/tarnfield-plugin.mjs"],
+  "categories": { "correctness": "error", "suspicious": "warn" },
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/consistent-type-imports": "off",
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": "off",
+    "jsx-a11y/label-has-associated-control": ["error", { "depth": 4 }],
+    "tarnfield/no-string-literal-comparison": "error"
+  },
+  "ignorePatterns": ["**/dist/**", "**/drizzle/**"],
+  "overrides": [
+    {
+      "files": ["apps/api/**"],
+      "env": { "node": true },
+      "rules": { "typescript/no-extraneous-class": "off" }
+    }
+  ]
+}

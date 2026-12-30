@@ -1,0 +1,203 @@
+import { z } from 'zod';
+import { type Action, ActionSchema, type Check, type Finding } from './checks.js';
+import { ReasonSchema } from './common.js';
+import type { Gap, PreparedFacts } from './facts.js';
+import { type DecidingRole, DecidingRoleSchema, type Role } from './people.js';
+
+export const SubmissionStatusSchema = z.enum([
+  'preparing',
+  'needs_check',
+  'needs_info',
+  'ready',
+  'in_approval',
+  'quoted',
+  'declined',
+  'failed',
+]);
+export const SubmissionStatus = SubmissionStatusSchema.enum;
+export type SubmissionStatus = z.infer<typeof SubmissionStatusSchema>;
+
+const OPEN_FOR_DECISION: readonly SubmissionStatus[] = ['ready', 'in_approval'];
+export const isOpenForDecision = (status: SubmissionStatus) => OPEN_FOR_DECISION.includes(status);
+const CLOSED: readonly SubmissionStatus[] = ['quoted', 'declined'];
+export const isClosed = (status: SubmissionStatus) => CLOSED.includes(status);
+
+export const DocumentKindSchema = z.enum([
+  'email',
+  'reply',
+  'application',
+  'schedule',
+  'claims',
+  'other',
+]);
+export const DocumentKind = DocumentKindSchema.enum;
+export type DocumentKind = z.infer<typeof DocumentKindSchema>;
+
+/** An agent's email is held when it breaks a rule, until a person has read it. */
+export const MessageStatusSchema = z.enum(['sent', 'held']);
+export const MessageStatus = MessageStatusSchema.enum;
+export type MessageStatus = z.infer<typeof MessageStatusSchema>;
+
+export const ActorTypeSchema = z.enum(['person', 'agent', 'system']);
+export const ActorType = ActorTypeSchema.enum;
+export type ActorType = z.infer<typeof ActorTypeSchema>;
+
+/* What the apps send. */
+
+const text = (what: string, max: number) => z.string().trim().min(1, `Enter ${what}.`).max(max);
+
+export const UploadSchema = z.object({
+  name: z.string().min(1).max(200),
+  kind: DocumentKindSchema.exclude(['email', 'reply']),
+  base64: z.string().max(7_000_000),
+});
+export type Upload = z.infer<typeof UploadSchema>;
+const uploads = z.array(UploadSchema).max(8, 'Send up to 8 files.').default([]);
+
+export const CreateSubmissionSchema = z.object({
+  brokerName: text('the broker’s firm', 200),
+  brokerEmail: z.email('Enter the broker’s email address.'),
+  subject: text('a subject', 300),
+  body: text('the email', 50_000),
+  files: uploads,
+});
+export type CreateSubmissionInput = z.infer<typeof CreateSubmissionSchema>;
+
+export const AddReplySchema = z.object({ body: text('the reply', 50_000), files: uploads });
+export type AddReplyInput = z.infer<typeof AddReplySchema>;
+
+export const CorrectFactsSchema = z.object({
+  items: z
+    .array(z.object({ path: z.string().max(300), value: z.string().max(1000) }))
+    .min(1, 'Change or confirm at least one value.')
+    .max(60),
+  reason: ReasonSchema,
+});
+export type CorrectFactsInput = z.infer<typeof CorrectFactsSchema>;
+
+export const EmailBrokerSchema = z.object({
+  subject: text('a subject', 300),
+  body: text('a message', 10_000),
+});
+export type EmailBrokerInput = z.infer<typeof EmailBrokerSchema>;
+
+/** `preparationId` is the version on screen: a decision on an older one is refused. */
+export const DecideSchema = z.object({
+  preparationId: z.uuid(),
+  action: ActionSchema,
+  premium: z.number().positive('Enter the annual premium.').max(1e9).optional(),
+  referTo: DecidingRoleSchema.optional(),
+  reason: ReasonSchema,
+});
+export type DecideInput = z.infer<typeof DecideSchema>;
+
+/* What the API returns. */
+
+export interface Reason {
+  text: string;
+  basis: string[];
+}
+export interface Preparation {
+  id: string;
+  version: number;
+  createdAt: string;
+  facts: PreparedFacts;
+  gaps: Gap[];
+  findings: Finding[];
+  checks: Check[];
+  agentRecommendation: Action | null;
+  recommendation: Action | null;
+  summary: string;
+  reasons: Reason[];
+  concerns: Reason[];
+  insuredValue: number;
+  indicativePremium: number | null;
+  requiredRole: DecidingRole | null;
+  rulesVersion: number;
+}
+export interface DocumentView {
+  id: string;
+  kind: DocumentKind;
+  name: string;
+  content: string;
+  sha256: string;
+  createdAt: string;
+}
+export interface MessageView {
+  id: string;
+  toEmail: string;
+  subject: string;
+  body: string;
+  author: string;
+  status: MessageStatus;
+  heldReason: string | null;
+  createdAt: string;
+}
+export interface DecisionView {
+  id: string;
+  action: Action;
+  premium: number | null;
+  reason: string;
+  userName: string;
+  role: Role;
+  agreed: boolean;
+  referredTo: DecidingRole | null;
+  preparationVersion: number;
+  createdAt: string;
+}
+export interface EventView {
+  seq: number;
+  at: string;
+  actor: string;
+  actorType: ActorType;
+  action: string;
+  detail: Record<string, unknown>;
+}
+export interface QueueItem {
+  id: string;
+  ref: string;
+  insuredName: string;
+  brokerName: string;
+  subject: string;
+  status: SubmissionStatus;
+  receivedAt: string;
+  assignedRole: DecidingRole;
+  recommendation: Action | null;
+  indicativePremium: number | null;
+  requiredRole: DecidingRole | null;
+  headline: string;
+}
+export interface SubmissionDetail extends QueueItem {
+  brokerEmail: string;
+  preparation: Preparation | null;
+  documents: DocumentView[];
+  messages: MessageView[];
+  decisions: DecisionView[];
+  events: EventView[];
+  policyRecord: Record<string, unknown> | null;
+  sampleReply: boolean;
+  failure: string | null;
+}
+
+export interface QueueView {
+  items: QueueItem[];
+  stats: {
+    firstResponseSeconds: number | null;
+    decided: number;
+    decisions: number;
+    agreed: number;
+  };
+}
+
+export interface SampleView {
+  id: string;
+  shows: string;
+  brokerName: string;
+  subject: string;
+}
+
+export interface RecordCheck {
+  ok: boolean;
+  events: number;
+  brokenAt: number | null;
+}

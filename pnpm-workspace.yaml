@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Install scripts are denied unless listed here.
+allowBuilds:
+  esbuild: true
+onlyBuiltDependencies:
+  - esbuild

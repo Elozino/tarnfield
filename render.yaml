@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: tarnfield
+    runtime: node
+    # Free services sleep, which would stop the agents and slow the first visit.
+    plan: starter
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_VERSION, value: '22' }
+      - { key: NODE_ENV, value: production }
+      - { key: SEED_SAMPLES, value: 'true' }
+      - { key: ANTHROPIC_MODEL, value: claude-sonnet-5-6 }
+      - { key: AGENT_RUNS_PER_DAY, value: '400' }
+      - { key: SESSION_SECRET, generateValue: true }
+      # Neon's direct connection string, not the pooled one.
+      - { key: DATABASE_URL, sync: false }
+      - { key: DEMO_PASSWORD, generateValue: true }
+      - { key: ANTHROPIC_API_KEY, sync: false }

@@ -1,0 +1,68 @@
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  type Person,
+  type QueueItem,
+  type QueueView,
+  type RecordCheck,
+  type RulesView,
+  type SampleView,
+  type Session,
+  type SubmissionDetail,
+  SubmissionStatus,
+} from '@tarnfield/shared';
+import { api } from './api';
+
+export const sessionQuery = queryOptions({
+  queryKey: ['session'],
+  queryFn: () => api.get<Session>('session'),
+  staleTime: 60_000,
+});
+export const peopleQuery = queryOptions({
+  queryKey: ['people'],
+  queryFn: () => api.get<Person[]>('people'),
+});
+export const queueQuery = queryOptions({
+  queryKey: ['submissions'],
+  queryFn: () => api.get<QueueView>('submissions'),
+  refetchInterval: 3000,
+});
+export const submissionQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['submissions', id],
+    queryFn: () => api.get<SubmissionDetail>(`submissions/${id}`),
+    refetchInterval: ({ state }) =>
+      state.data?.status === SubmissionStatus.preparing ? 1500 : 15_000,
+  });
+export const samplesQuery = queryOptions({
+  queryKey: ['samples'],
+  queryFn: () => api.get<SampleView[]>('samples'),
+});
+export const rulesQuery = queryOptions({
+  queryKey: ['rules'],
+  queryFn: () => api.get<RulesView>('rules'),
+});
+export const recordsQuery = (search: string) =>
+  queryOptions({
+    queryKey: ['records', search],
+    queryFn: () => api.get<QueueItem[]>(`records?q=${encodeURIComponent(search)}`),
+    placeholderData: (previous: QueueItem[] | undefined) => previous,
+  });
+export const recordCheckQuery = queryOptions({
+  queryKey: ['record-check'],
+  queryFn: () => api.get<RecordCheck>('records/check'),
+});
+
+/** A change on the server, after which everything on screen is read again. */
+export function useAction<Input = void, Result = void>(
+  mutationFn: (input: Input) => Promise<Result>,
+  onDone?: (result: Result) => void,
+) {
+  const client = useQueryClient();
+  return useMutation<Result, Error, Input>({
+    mutationFn,
+    onSuccess: async (result) => {
+      await client.invalidateQueries();
+      onDone?.(result);
+    },
+  });
+}

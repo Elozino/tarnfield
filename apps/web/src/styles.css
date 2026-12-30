@@ -1,0 +1,108 @@
+@import 'tailwindcss';
+
+/*
+ * Lyzr's design tokens, as used on its challenge site: warm greys, one orange, regular weight and
+ * tight headings, and its motion. Two choices are ours. Aeonik is first in the font list, as it is on
+ * Lyzr's site, but it needs a licence, so what most people see is Figtree, the next in that list. Buttons are black, because white on the orange is too faint
+ * to read at this size.
+ */
+@theme {
+  --font-sans: 'Aeonik', 'Aeonik Pro', 'Figtree Variable', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, Consolas, monospace;
+
+  --radius-btn: 4px;
+  --radius-card: 6px;
+
+  --color-ground: #fafaf9;
+  --color-desk: #f1f0ee;
+  --color-sheet: #ffffff;
+  --color-ink: #1f2022;
+  --color-ink-soft: #4a4744;
+  --color-soft: #6b675f;
+  --color-control: #8a857c;
+  --color-rule: #e3e1de;
+
+  --color-accent: #fe4b1e;
+  --color-accent-strong: #c43a13;
+  --color-tint: #ffe9e3;
+  --color-tint-strong: #ffcdbf;
+
+  --color-quote: #063b28;
+  --color-quote-tint: #dcefe4;
+  --color-refer: #a3300f;
+  --color-refer-tint: #ffe9e3;
+  --color-decline: #593d3d;
+  --color-decline-tint: #ebe1e1;
+
+  --ease-arrive: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --ease-press: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --default-transition-duration: 0.15s;
+
+  /* A headline's words, out of a blur. */
+  --animate-word: word 0.7s var(--ease-arrive) both;
+  /* A panel or a row that has just arrived. */
+  --animate-rise: rise 0.7s var(--ease-arrive) both;
+  /* A passage being marked in a document. */
+  --animate-sweep: sweep 0.7s var(--ease-arrive) both;
+  /* Something an agent is working on now. */
+  --animate-live: live 2s ease-out infinite;
+
+  @keyframes word {
+    from {
+      opacity: 0;
+      filter: blur(12px);
+      transform: translateY(0.25em);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+  @keyframes sweep {
+    from {
+      background-size: 0 100%;
+    }
+  }
+  @keyframes live {
+    0% {
+      box-shadow: 0 0 0 0 rgb(254 75 30 / 0.45);
+    }
+    70%,
+    100% {
+      box-shadow: 0 0 0 8px rgb(254 75 30 / 0);
+    }
+  }
+}
+
+:root {
+  --stagger: 90ms;
+}
+
+@layer base {
+  body {
+    @apply bg-ground font-sans text-[17px] leading-[1.5] tracking-[-0.005em] text-ink;
+  }
+  h1 {
+    @apply mb-3 text-4xl leading-[1.08] tracking-[-0.03em] text-balance;
+  }
+  h2 {
+    @apply mb-3 text-2xl leading-[1.15] tracking-[-0.02em];
+  }
+  h3 {
+    @apply mt-6 mb-2 text-lg leading-tight tracking-[-0.01em];
+  }
+  p {
+    @apply mb-3 max-w-[62ch];
+  }
+  strong,
+  th,
+  label,
+  legend {
+    @apply font-medium;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
