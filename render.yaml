@@ -6,7 +6,8 @@ services:
     # Work the agents had not finished waits in the database and carries on when the service wakes.
     plan: free
     buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build
-    startCommand: pnpm start
+    # Straight to Node: going through pnpm adds about 15 seconds to every wake-up.
+    startCommand: node apps/api/dist/main.js
     healthCheckPath: /api/health
     envVars:
       - { key: NODE_VERSION, value: '22' }
