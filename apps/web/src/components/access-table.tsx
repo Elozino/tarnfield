@@ -4,7 +4,7 @@ import { Tick } from './icons';
 /** Read from the list the server enforces, so it cannot promise what a role does not have. */
 export const AccessTable = ({ role: own }: { role: Role }) => (
   <section className="mt-10">
-    <h2>What each role can see and do</h2>
+    <h2>What else each role can see and do</h2>
     <p className="text-soft">You are signed in as the {ROLE_LABEL[own]}.</p>
     {/* Positioned, so the words for screen readers inside it scroll along and do not widen the page. */}
     <div className="relative overflow-x-auto">

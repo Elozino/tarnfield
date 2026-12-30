@@ -1,4 +1,4 @@
-import { isOpenForDecision, type QueueItem } from '@tarnfield/shared';
+import { isOpenForDecision, LEVEL, type QueueItem, ROLE_LABEL } from '@tarnfield/shared';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { age, shortDay, usd } from '@/lib/format';
@@ -37,6 +37,9 @@ export function SubmissionRow({
           {recommendation ? (
             <>
               <Verdict action={recommendation} />
+              {item.requiredRole && LEVEL[item.requiredRole] > LEVEL[item.assignedRole] && (
+                <span className="text-right">Needs the {ROLE_LABEL[item.requiredRole]}</span>
+              )}
               <span>{usd(item.insuredValue)} insured</span>
             </>
           ) : (

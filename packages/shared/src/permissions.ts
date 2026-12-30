@@ -28,7 +28,7 @@ export const PERMISSIONS: Record<Permission, { label: string; roles: readonly Ro
     roles: [underwriter, senior, cuo, compliance],
   },
   decide: {
-    label: 'Quote, decline or refer, up to their limit',
+    label: 'Decide files, as set out under “Who decides”',
     roles: [underwriter, senior, cuo],
   },
   seeRecords: {

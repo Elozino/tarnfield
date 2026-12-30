@@ -1,3 +1,4 @@
+import { Action } from './schemas/checks.js';
 import { type DecidingRole, DecidingRoleSchema, Role } from './schemas/people.js';
 import type { Rules } from './schemas/rules.js';
 
@@ -25,21 +26,40 @@ export const rolesAbove = (role: Role): DecidingRole[] =>
 
 const higherOf = (a: DecidingRole, b: DecidingRole): DecidingRole => (LEVEL[a] >= LEVEL[b] ? a : b);
 
-/** The lowest role that can quote a business worth this much. */
-export function roleForValue(insuredValue: number, { insuredValueLimits }: Rules): DecidingRole {
+/** The lowest role whose limit covers a business worth this much. */
+function roleForValue(insuredValue: number, { insuredValueLimits }: Rules): DecidingRole {
   if (insuredValue <= insuredValueLimits.underwriter) return Role.underwriter;
   if (insuredValue <= insuredValueLimits.senior) return Role.senior;
   return Role.cuo;
 }
 
-/**
- * The lowest role that can quote this file: by its total insured value, and never an underwriter
- * when it is an exception to the appetite guide, however small it is.
- */
-export function roleForQuote(
-  { insuredValue, isException }: { insuredValue: number; isException: boolean },
-  rules: Rules,
-): DecidingRole {
-  const byValue = roleForValue(insuredValue, rules);
-  return isException ? higherOf(byValue, Role.senior) : byValue;
+/** The lowest role that can close a file each way. Below it, a person can only pass the file up. */
+export interface Authority {
+  quote: DecidingRole;
+  decline: DecidingRole;
 }
+
+/** How a file stands against the appetite guide as a whole. */
+export const GuideResult = { fits: 'fits', refer: 'refer', decline: 'decline' } as const;
+export type GuideResult = (typeof GuideResult)[keyof typeof GuideResult];
+
+/**
+ * Goes by total insured value: turning away a large customer is as big a decision as taking one.
+ * A file with a reason to refer is never an underwriter's to close, however small it is. A business
+ * the guide declines is not theirs to quote, but they can decline it, because the guide said no.
+ */
+export function authorityFor(
+  { insuredValue, guide }: { insuredValue: number; guide: GuideResult },
+  rules: Rules,
+): Authority {
+  const byValue = roleForValue(insuredValue, rules);
+  const atLeastSenior = higherOf(byValue, Role.senior);
+  return {
+    quote: guide === GuideResult.fits ? byValue : atLeastSenior,
+    decline: guide === GuideResult.refer ? atLeastSenior : byValue,
+  };
+}
+
+/** Who can do what was recommended. A referral is there to be looked at by someone who could quote. */
+export const roleToFollow = (recommendation: Action, authority: Authority): DecidingRole =>
+  recommendation === Action.decline ? authority.decline : authority.quote;

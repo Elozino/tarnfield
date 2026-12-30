@@ -2,19 +2,20 @@ import { Injectable } from '@nestjs/common';
 import {
   allFacts,
   assembleFacts,
+  authorityFor,
   boundRecommendation,
   type Check,
   type Correction,
   FactStatus,
   findGaps,
   type Gap,
-  isException,
+  guideResult,
   type PreparedFacts,
   PreparationStep,
   type Reason,
   Role,
-  roleForQuote,
   type Rules,
+  roleToFollow,
   runChecks,
   STEP_LABEL,
   SubmissionStatus,
@@ -166,6 +167,8 @@ export class PipelineService {
       findings,
       insuredValue,
     });
+    const recommendation = boundRecommendation(advice.recommendation, checks);
+    const authority = authorityFor({ insuredValue, guide: guideResult(checks) }, rules);
     const isNew = submission.assignedRole === Role.underwriter;
     return {
       insuredName,
@@ -176,11 +179,11 @@ export class PipelineService {
         findings,
         checks,
         agentRecommendation: advice.recommendation,
-        recommendation: boundRecommendation(advice.recommendation, checks),
+        recommendation,
         summary: advice.summary,
         reasons: withKnownBasis(advice.reasons, facts, checks),
         concerns: withKnownBasis(advice.concerns, facts, checks),
-        requiredRole: roleForQuote({ insuredValue, isException: isException(checks) }, rules),
+        requiredRole: roleToFollow(recommendation, authority),
       },
     };
   }

@@ -126,7 +126,13 @@ export function SubmissionPage({ person }: { person: Person }) {
         {isPreparing && <Progress step={submission.step} />}
         {status === SubmissionStatus.failed && <Failed submission={submission} canWork={canWork} />}
         {isClosed(status) && <Outcome submission={submission} />}
-        {preparation && isJudged && <Advice preparation={preparation} onShow={showSource} />}
+        {preparation && isJudged && (
+          <Advice
+            preparation={preparation}
+            requiredRole={submission.requiredRole}
+            onShow={showSource}
+          />
+        )}
         {preparation && isOpen && (
           <Decision
             // A new version, or a new holder, starts the form again.

@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { COLUMNS, LIST, SHEET } from './frame';
+import { LIST, SHEET } from './frame';
 
 /**
  * Loading states. Each skeleton has the shape of what replaces it, so the page does not jump when
@@ -175,38 +175,22 @@ export const SubmissionSkeleton = () => (
   </Region>
 );
 
-const Fields = ({ count }: { count: number }) => (
-  <span className="block space-y-5">
-    {times(count, (i) => (
-      <span key={i} className="block space-y-2">
-        <Bar className="h-4 w-52" />
-        <Bar className="h-10 w-full" />
-      </span>
-    ))}
-  </span>
-);
-
 export const RulesSkeleton = () => (
   <Region className={PAGE}>
-    <Bar className="mb-5 h-9 w-32" />
-    <Bar className="mb-8 h-5 w-120" />
-    <span className={COLUMNS}>
-      <span className="space-y-6">
-        <Bar className="h-6 w-56" />
-        <Fields count={6} />
-      </span>
-      <span className="space-y-6">
-        <Bar className="h-6 w-64" />
-        <span className="block divide-y divide-rule">
-          {times(11, (i) => (
-            <span key={i} className="grid grid-cols-2 items-center gap-6 py-3">
-              <Bar className="h-4 w-40" />
-              <Bar className="h-6 w-full" />
-            </span>
+    <Bar className="mb-5 h-9 w-64" />
+    <Bar className="mb-10 h-5 w-120" />
+    <Bar className="mb-6 h-6 w-40" />
+    <span className="mb-10 block divide-y divide-rule">
+      {times(5, (i) => (
+        <span key={i} className="grid grid-cols-4 gap-6 py-4">
+          {times(4, (cell) => (
+            <Bar key={cell} className="h-5 w-full" />
           ))}
         </span>
-      </span>
+      ))}
     </span>
+    <Bar className="mb-6 h-6 w-48" />
+    <Lines count={7} />
     <SlowNote />
   </Region>
 );

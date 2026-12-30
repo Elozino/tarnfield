@@ -1,11 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  authorityFor,
   can,
   DocumentKind,
+  guideResult,
   Permission,
   type QueueItem,
   type QueueView,
   type Role,
+  roleToFollow,
+  type Rules,
   type SubmissionDetail,
   SubmissionStatus,
 } from '@tarnfield/shared';
@@ -35,6 +39,7 @@ import {
   preparations,
   submissions,
 } from '../database/schema.js';
+import { RulesService } from '../rules/rules.service.js';
 import { SAMPLES } from '../samples/samples.js';
 import { DOCUMENT_TEXT } from './document-text.js';
 import { detailFor, rowFor } from './visible-to.js';
@@ -45,10 +50,16 @@ const iso = <T extends { createdAt: Date }>(row: T) => ({
 });
 
 const CLOSED = [SubmissionStatus.quoted, SubmissionStatus.declined];
+const authorityOf = ({ insuredValue, checks }: typeof preparations.$inferSelect, rules: Rules) =>
+  authorityFor({ insuredValue, guide: guideResult(checks) }, rules);
+
 /** Everything the screens and the record read. Nothing here changes anything. */
 @Injectable()
 export class SubmissionQueriesService {
-  constructor(@InjectDb() private readonly db: Database) {}
+  constructor(
+    @InjectDb() private readonly db: Database,
+    private readonly rules: RulesService,
+  ) {}
 
   private async items(role: Role, rows: (typeof submissions.$inferSelect)[]): Promise<QueueItem[]> {
     if (!rows.length) return [];
@@ -62,11 +73,14 @@ export class SubmissionQueriesService {
         ),
       )
       .orderBy(preparations.submissionId, desc(preparations.version));
+    // Under today's rules, which are the ones a decision is checked against.
+    const { rules } = await this.rules.current();
     const bySubmission = new Map(
       latest.map((preparation) => [preparation.submissionId, preparation]),
     );
     return rows.map((submission) => {
       const preparation = bySubmission.get(submission.id);
+      const authority = preparation && authorityOf(preparation, rules);
       return rowFor(role, {
         id: submission.id,
         ref: `TCI-${submission.number}`,
@@ -80,7 +94,10 @@ export class SubmissionQueriesService {
         recommendation: preparation?.recommendation ?? null,
         insuredValue: preparation?.insuredValue || null,
         startDate: preparation?.facts.scalars.effectiveDate?.value ?? null,
-        requiredRole: preparation?.requiredRole ?? null,
+        requiredRole:
+          preparation?.recommendation && authority
+            ? roleToFollow(preparation.recommendation, authority)
+            : null,
       });
     });
   }
@@ -181,8 +198,10 @@ export class SubmissionQueriesService {
       .select()
       .from(policyRecords)
       .where(eq(policyRecords.submissionId, id));
+    const { rules } = await this.rules.current();
     return detailFor(role, {
       ...item!,
+      authority: prep?.recommendation ? authorityOf(prep, rules) : null,
       brokerEmail: submission.brokerEmail,
       step: submission.step,
       failure: submission.failure,

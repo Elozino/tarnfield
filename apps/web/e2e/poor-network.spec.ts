@@ -20,7 +20,7 @@ test('explains a page that cannot load, and recovers', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('starting or busy', { timeout: 10_000 });
   await page.unroute('**/api/rules');
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { name: 'Rules', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Appetite guide' })).toBeVisible();
 });
 
 test('never sends an offline decision later, and keeps the reason', async ({ page, context }) => {

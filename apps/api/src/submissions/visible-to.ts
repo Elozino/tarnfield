@@ -40,6 +40,7 @@ export function detailFor(role: Role, detail: SubmissionDetail): SubmissionDetai
   return {
     ...detail,
     ...rowFor(role, detail),
+    authority: null,
     preparation: detail.preparation && {
       ...detail.preparation,
       agentRecommendation: null,

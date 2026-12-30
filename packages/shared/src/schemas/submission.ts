@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type Action, ActionSchema, type Check, type Finding } from './checks.js';
 import { ReasonSchema } from './common.js';
 import type { Gap, PreparedFacts } from './facts.js';
+import type { Authority } from '../authority.js';
 import { type DecidingRole, DecidingRoleSchema, type Role } from './people.js';
 
 export const SubmissionStatusSchema = z.enum([
@@ -194,6 +195,8 @@ export interface QueueItem {
   headline: string;
 }
 export interface SubmissionDetail extends QueueItem {
+  /** Who can close it under today’s rules. Null until it is prepared, or for roles that do not decide. */
+  authority: Authority | null;
   /** Only means something while the submission is being prepared. */
   step: PreparationStep;
   brokerEmail: string;

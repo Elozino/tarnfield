@@ -57,7 +57,7 @@ An underwriter decides, or refers it up ──▶ policy system, broker told, re
 ### What keeps it safe
 
 - **Only one piece of code can decide** (`decisions.service.ts`), and it needs a signed-in person with enough authority. No agent can call it.
-- **Each role sees and does only what its work needs.** One list (`permissions.ts`) sets it, the server enforces it, and the Rules page shows it. What a role may not see never leaves the server.
+- **Each role sees and does only what its work needs.** One list (`permissions.ts`) sets it, the server enforces it, and the Guide page shows it. What a role may not see never leaves the server.
 - **Approval limits are enforced on the server.** Blocked attempts are recorded.
 - **Values are proven.** A value whose quote is not in the document, or whose number is not in the quote, stops the file until a person checks it.
 - **Broker documents are treated as untrusted.** A sample contains hidden instructions for the AI. Even if an agent were fooled, it still could not decide anything.
@@ -116,7 +116,7 @@ We put five questions to Dana Whitfield, Head of Underwriting Operations. Her an
 | She said                                                                                                                                                                  | So the product                                                                                           |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Authority goes by **total insured value**: an underwriter up to $10 million, a senior underwriter up to $50 million, and the Chief Underwriting Officer above that        | Works out who can quote from the locations' values, not from what the broker says they add up to         |
-| Any exception to the appetite guide is referred, **whatever its size**                                                                                                    | Never lets an underwriter quote an exception alone                                                       |
+| Any exception to the appetite guide is referred, **whatever its size**                                                                                                    | Makes an underwriter refer it: they can neither quote nor decline it                                     |
 | The guide is a 22-page PDF, updated every quarter, covering **industries, building types and states**                                                                     | Checks all three, and keeps a version of the rules with every change                                     |
 | Keying takes about 45 minutes. **Four in ten arrive incomplete**, usually missing claims history or building details, and values often conflict between form and schedule | Finds missing details and conflicting values before an underwriter opens the file                        |
 | **A person should approve anything sent to a broker**                                                                                                                     | Has the agent draft, and a person read and send. The email that goes with a decision is shown next to it |
@@ -132,7 +132,7 @@ Dana had no answer on these, and asked what we would assume.
 
 **Assumption:** Tarnfield wants steady businesses with a low chance of a large claim. These are referred: a business type not in the guide, a wood-frame building, a building over 50 years old, two or more claims in five years, falling revenue, and buildings in Alaska, California, Florida, Hawaii or Louisiana. Fireworks, explosives and chemical manufacturing are declined.
 
-**Why:** Wind, wildfire and old or wooden buildings are where the largest property losses come from. Tarnfield's own guide replaces all of this on the Rules page.
+**Why:** Wind, wildfire and old or wooden buildings are where the largest property losses come from. Tarnfield's own guide replaces all of this on the Guide page.
 
 **Effect:** Where a state, building type or financial history is not clear, the check says "Not known" and does not guess.
 
@@ -160,7 +160,9 @@ Dana had no answer on these, and asked what we would assume.
 
 ### 6. Declining
 
-**Assumption:** The broker is told the decision, and the reason if they ask.
+**Assumption:** Declining takes the same authority as quoting. An underwriter whose limit does not cover the insured value can only refer the file. A file with any reason to refer goes up, even a small one. The one thing an underwriter can decline alone is a type of business the guide declines, within their limit. The broker is told the decision, and the reason if they ask.
+
+**Why:** Turning away a large customer is as big a decision as taking one on, so nobody should do it above their limit.
 
 **To confirm:** Compliance should check whether any state requires a reason without being asked.
 

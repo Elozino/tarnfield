@@ -9,6 +9,8 @@ test('an underwriter refers a file up, and a senior underwriter approves it', as
   await page.getByRole('radio', { name: 'Quote' }).check();
   await expect(page.getByRole('alert')).toContainText('needs the Senior underwriter');
   await expect(page.getByRole('button', { name: 'Quote Benning Hotels' })).toBeDisabled();
+  await page.getByRole('radio', { name: 'Decline' }).check();
+  await expect(page.getByRole('button', { name: 'Decline Benning Hotels' })).toBeDisabled();
   await decide(page, 'Refer', 'The insured value is above my limit.');
   await expect(page.getByText('In approval with the Senior underwriter')).toBeVisible();
 
@@ -133,15 +135,44 @@ test('the queue can show the soonest start date first', async ({ page }) => {
   expect(days).toEqual(days.toSorted((one, other) => one - other));
 });
 
+test('an underwriter can decline a small file the guide says no to', async ({ page }) => {
+  await signIn(page, 'Leon Fisk');
+  await openSample(page, 'brightwick');
+  await decide(page, 'Decline', 'Fireworks are on the list we decline.');
+  await expect(page.getByRole('heading', { name: 'Declined' })).toBeVisible();
+});
+
+test('leads from a file to the guide it was checked against', async ({ page }) => {
+  await signIn(page, 'Leon Fisk');
+  await openSample(page, 'kessler');
+  await page.goto('/');
+  const row = page.getByRole('link', { name: /Kessler/ }).first();
+  await expect(row).toContainText('Needs the Senior underwriter');
+  await row.click();
+  await page.getByRole('link', { name: 'See the guide' }).click();
+  await expect(page.getByRole('heading', { name: 'Appetite guide' })).toBeVisible();
+  await expect(page.getByText('A building is more than 50 years old.')).toBeVisible();
+  const oldAndSmall = page.getByRole('row', { name: 'Has any reason to refer' });
+  await expect(oldAndSmall.getByRole('cell')).toHaveText([
+    'Must refer',
+    'Quote or decline',
+    'Quote or decline',
+  ]);
+});
+
 test('only the chief can change the rules', async ({ page }) => {
-  const save = page.getByRole('button', { name: 'Save rules' });
+  const save = page.getByRole('button', { name: 'Change the guide' });
   await signIn(page, 'Imran Qureshi');
   await page.goto('/rules');
-  await expect(page.getByText('Only the Chief Underwriting Officer can change them')).toBeVisible();
+  await expect(page.getByText('Only the Chief Underwriting Officer can change it')).toBeVisible();
   await expect(save).toBeHidden();
   await signIn(page, 'Helen Marsh');
   await page.goto('/rules');
-  await expect(save).toBeVisible();
+  await save.click();
+  await page.getByLabel('Buildings older than, in years').fill('60');
+  await page.getByLabel('Why you are changing it').fill('Newer wiring rules in most states.');
+  await page.getByRole('button', { name: 'Save as a new version' }).click();
+  await expect(page.getByText('A building is more than 60 years old.')).toBeVisible();
 });
 
 test('the checklist leads back to where its reader came from', async ({ page }) => {

@@ -116,7 +116,7 @@ describe('preparing', () => {
     ['kessler', 'ready', 'refer', 'senior'],
     ['marlow', 'ready', 'refer', 'senior'],
     ['lakefront', 'ready', 'refer', 'senior'],
-    ['brightwick', 'ready', 'decline', 'senior'],
+    ['brightwick', 'ready', 'decline', 'underwriter'],
   ])('%s ends %s with %s for the %s', async (id, status, recommendation, requiredRole) => {
     const s = await prepare(id);
     expect({
@@ -289,10 +289,15 @@ describe('deciding', () => {
       status: 403,
       body: { message: 'This quote needs the Senior underwriter. Refer it instead.' },
     });
+    // Turning a large customer away takes the same authority as taking one on.
+    expect(await decide('leon', s, { action: 'decline' })).toMatchObject({
+      status: 403,
+      body: { message: 'This decline needs the Senior underwriter. Refer it instead.' },
+    });
     const now = await get(s.id);
     expect(now.status).toBe('ready');
     expect(now.decisions).toEqual([]);
-    expect(now.events.filter((e) => e.action.startsWith('Blocked')).length).toBe(3);
+    expect(now.events.filter((e) => e.action.startsWith('Blocked')).length).toBe(4);
     expect((await decide('victor', s, quote)).status).toBe(204);
     expect((await get(s.id)).policyRecord).toMatchObject({
       decision: 'quote',
@@ -308,13 +313,12 @@ describe('deciding', () => {
     expect((await decide('helen', s, { action: 'quote', premium: 400_000 })).status).toBe(204);
   });
 
-  it.each(['kessler', 'brightwick'])(
-    'does not let an underwriter quote an exception, however small: %s',
-    async (sample) => {
-      const s = await prepare(sample);
-      expect((await decide('leon', s, { action: 'quote', premium: 1 })).status).toBe(403);
-    },
-  );
+  it('makes an underwriter refer a file with a reason to, however small', async () => {
+    const s = await prepare('kessler');
+    expect((await decide('leon', s, { action: 'quote', premium: 1 })).status).toBe(403);
+    expect((await decide('leon', s, { action: 'decline' })).status).toBe(403);
+    expect((await decide('leon', s, { action: 'refer', referTo: 'senior' })).status).toBe(204);
+  });
 
   it('moves a referred file up, and out of the underwriter’s hands', async () => {
     const s = await prepare('benning');
@@ -330,6 +334,7 @@ describe('deciding', () => {
 
   it('needs a reason, for a decline too', async () => {
     const s = await prepare('brightwick');
+    expect((await decide('leon', s, { action: 'quote', premium: 1 })).status).toBe(403);
     expect((await decide('leon', s, { action: 'decline', reason: '  no  ' })).status).toBe(400);
     expect((await decide('leon', s, { action: 'decline' })).status).toBe(204);
   });
@@ -463,10 +468,14 @@ describe('what each role can see', () => {
   const see = async (who: string, id: string) => call(who, 'GET', `submissions/${id}`);
 
   it('hides the recommendation from an assistant until it is decided', async () => {
-    const s = await prepare('benning');
+    const s = await prepare('orrin');
     const { summary } = s.preparation!;
     const before = await see('ama', s.id);
-    expect(before.body).toMatchObject({ recommendation: null, requiredRole: null });
+    expect(before.body).toMatchObject({
+      recommendation: null,
+      requiredRole: null,
+      authority: null,
+    });
     expect(before.body.preparation.facts).toEqual(s.preparation!.facts);
     const { items } = (await call('ama', 'GET', 'submissions')).body;
     for (const sent of [before.body, items]) {

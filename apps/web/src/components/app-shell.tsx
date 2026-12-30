@@ -62,7 +62,7 @@ export function AppShell({
             </NavLink>
           )}
           <NavLink to="/rules" className={linkClass}>
-            Rules
+            Guide
           </NavLink>
         </nav>
         <div className="flex items-center justify-between gap-3 ml-auto text-sm">

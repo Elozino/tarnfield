@@ -1,12 +1,14 @@
 import {
   allFacts,
   type CheckResult,
+  type DecidingRole,
   type Preparation,
   type Reason,
   ROLE_LABEL,
 } from '@tarnfield/shared';
+import { Link } from 'react-router';
 import { usd } from '@/lib/format';
-import { SOURCE_BUTTON } from '../buttons';
+import { SOURCE_BUTTON, TEXT_LINK } from '../buttons';
 import { ARRIVES, BULLETS, Notice, Sheet, SHEET } from '../frame';
 import { Verdict } from '../labels';
 import { type ShowSource, sourceOf } from './source';
@@ -63,8 +65,16 @@ function Reasons({
 }
 
 /** What the agents recommend and why. */
-export function Advice({ preparation, onShow }: { preparation: Preparation; onShow: ShowSource }) {
-  const { recommendation, agentRecommendation, requiredRole, reasons, concerns } = preparation;
+export function Advice({
+  preparation,
+  requiredRole,
+  onShow,
+}: {
+  preparation: Preparation;
+  requiredRole: DecidingRole | null;
+  onShow: ShowSource;
+}) {
+  const { recommendation, agentRecommendation, reasons, concerns } = preparation;
   if (!recommendation || !requiredRole) return null;
   return (
     <section className={`${SHEET} ${ARRIVES}`}>
@@ -79,7 +89,7 @@ export function Advice({ preparation, onShow }: { preparation: Preparation; onSh
       )}
       <dl className="my-5 flex flex-wrap justify-between gap-x-8 gap-y-3 border-y border-rule py-4">
         <Figure label="Insured value" value={usd(preparation.insuredValue)} />
-        <Figure label="Who can quote it" value={ROLE_LABEL[requiredRole]} />
+        <Figure label="Who can decide" value={ROLE_LABEL[requiredRole]} />
       </dl>
       <h3>Why</h3>
       <Reasons reasons={reasons} preparation={preparation} onShow={onShow} />
@@ -102,7 +112,14 @@ export function Checks({
   onShow: ShowSource;
 }) {
   return (
-    <Sheet title="Checks against the appetite guide">
+    <Sheet
+      title="Checks against the appetite guide"
+      aside={
+        <Link to="/rules" className={TEXT_LINK}>
+          See the guide
+        </Link>
+      }
+    >
       <ul className="divide-y divide-rule">
         {checks.map(({ id, label, result, detail }) => (
           <li key={id} className="grid grid-cols-[88px_1fr] py-2.5">

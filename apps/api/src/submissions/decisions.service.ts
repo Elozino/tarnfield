@@ -8,19 +8,19 @@ import {
 import {
   Action,
   ActorType,
+  type Authority,
+  authorityFor,
   type DecideInput,
   type DecidingRole,
   followsAdvice,
   isDecidingRole,
-  isException,
+  guideResult,
   isOpenForDecision,
   LEVEL,
   MessageStatus,
   NOTICE,
   type Person,
   ROLE_LABEL,
-  roleForQuote,
-  type Rules,
   SubmissionStatus,
 } from '@tarnfield/shared';
 import { desc, eq } from 'drizzle-orm';
@@ -79,16 +79,20 @@ export class DecisionsService {
         const submission = await this.lock(tx, submissionId);
         const role = this.roleToDecide(person, submission);
         const preparation = await this.preparationOnScreen(tx, submissionId, input.preparationId);
+        const authority = authorityFor(
+          { insuredValue: preparation.insuredValue, guide: guideResult(preparation.checks) },
+          rules,
+        );
+        checkAuthority(input.action, role, authority);
         const ruling: Ruling = {
           person,
           role,
           action: input.action,
           reason: input.reason,
-          premium:
-            input.action === Action.quote ? premiumFor(input, role, preparation, rules) : null,
+          premium: input.action === Action.quote ? premiumFor(input) : null,
           referredTo: input.action === Action.refer ? seniorFor(input, role) : null,
         };
-        await this.save(tx, submission, preparation, ruling);
+        await this.save(tx, submission, preparation, ruling, authority);
       });
     } catch (error) {
       // The transaction above was undone, so the attempt needs one of its own.
@@ -147,13 +151,12 @@ export class DecisionsService {
     submission: Submission,
     preparation: Preparation,
     ruling: Ruling,
+    authority: Authority,
   ) {
     const { person, role, action, reason, premium, referredTo } = ruling;
-    const { recommendation, requiredRole } = preparation;
+    const { recommendation } = preparation;
     const agreed =
-      recommendation !== null &&
-      requiredRole !== null &&
-      followsAdvice({ action, role }, { recommendation, requiredRole });
+      recommendation !== null && followsAdvice({ action, role }, { recommendation, authority });
 
     await tx.insert(decisions).values({
       submissionId: submission.id,
@@ -229,17 +232,16 @@ export class DecisionsService {
   }
 }
 
-/** The premium of a quote, once it is clear that this role may make it. */
-function premiumFor(
-  { premium }: DecideInput,
-  role: DecidingRole,
-  { insuredValue, checks }: Preparation,
-  rules: Rules,
-): number {
-  const needed = roleForQuote({ insuredValue, isException: isException(checks) }, rules);
-  if (LEVEL[role] < LEVEL[needed]) {
-    throw new BeyondAuthority(`This quote needs the ${ROLE_LABEL[needed]}. Refer it instead.`);
-  }
+/** Anyone who decides can pass a file up. Closing it, either way, takes enough authority. */
+function checkAuthority(action: Action, role: DecidingRole, authority: Authority) {
+  if (action === Action.refer || LEVEL[role] >= LEVEL[authority[action]]) return;
+  const what = action === Action.quote ? 'quote' : 'decline';
+  throw new BeyondAuthority(
+    `This ${what} needs the ${ROLE_LABEL[authority[action]]}. Refer it instead.`,
+  );
+}
+
+function premiumFor({ premium }: DecideInput): number {
   if (premium === undefined) throw new BadRequestException('Enter the annual premium.');
   return premium;
 }

@@ -1,4 +1,4 @@
-import { LEVEL } from './authority.js';
+import { type Authority, GuideResult, LEVEL } from './authority.js';
 import { buildingTypeOf, stateOf } from './buildings.js';
 import { numberOf } from './facts.js';
 import { Action, type Check, CheckResult, type Finding, FindingKind } from './schemas/checks.js';
@@ -165,8 +165,11 @@ export function runChecks(
   return checks;
 }
 
-/** Outside the appetite guide in any way. An exception is never an underwriter’s own to quote. */
-export const isException = (checks: Check[]) => mustRefer(checks) || mustDecline(checks);
+/** A business the guide declines stays declined, whatever else there is to refer. */
+export function guideResult(checks: Check[]): GuideResult {
+  if (mustDecline(checks)) return GuideResult.decline;
+  return mustRefer(checks) ? GuideResult.refer : GuideResult.fits;
+}
 export const mustRefer = (checks: Check[]) =>
   checks.some(({ result }) => result === CheckResult.refer);
 export const mustDecline = (checks: Check[]) =>
@@ -182,20 +185,14 @@ export function boundRecommendation(agent: Action, checks: Check[]): Action {
 }
 
 /**
- * Whether a decision goes along with the recommendation. Passing up a file you may not quote is not
- * disagreement, and neither is a senior person deciding a file that was recommended for referral.
+ * Whether a decision goes along with the recommendation. Passing up a file you may not close is not
+ * disagreement, and neither is a senior person closing a file that was recommended for referral.
  */
 export function followsAdvice(
-  decision: { action: Action; role: DecidingRole },
-  advice: { recommendation: Action; requiredRole: DecidingRole },
+  { action, role }: { action: Action; role: DecidingRole },
+  { recommendation, authority }: { recommendation: Action; authority: Authority },
 ): boolean {
-  if (decision.action === advice.recommendation) return true;
-  if (decision.action === CheckResult.refer)
-    return (
-      advice.recommendation === Action.quote && LEVEL[decision.role] < LEVEL[advice.requiredRole]
-    );
-  return (
-    advice.recommendation === CheckResult.refer &&
-    LEVEL[decision.role] >= LEVEL[advice.requiredRole]
-  );
+  if (action === recommendation) return true;
+  if (recommendation === Action.refer) return LEVEL[role] >= LEVEL[authority.quote];
+  return action === Action.refer && LEVEL[role] < LEVEL[authority[recommendation]];
 }

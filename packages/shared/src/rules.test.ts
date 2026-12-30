@@ -2,17 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   followsAdvice,
   assembleFacts,
+  authorityFor,
   boundRecommendation,
   buildingTypeOf,
   cleanValue,
   DEFAULT_RULES,
   type Extraction,
   findGaps,
-  isException,
+  guideResult,
+  type GuideResult,
   mustRefer,
   numbersIn,
   quoteIsIn,
-  roleForQuote,
   RulesSchema,
   runChecks,
   stateOf,
@@ -26,8 +27,8 @@ const doc = (content: string, id = 'd1', createdAt = '2026-12-30T09:00:00.000Z')
 });
 
 describe('approval ladder', () => {
-  const quoteFor = (insuredValue: number, isException = false) =>
-    roleForQuote({ insuredValue, isException }, DEFAULT_RULES);
+  const authority = (insuredValue: number, guide: GuideResult = 'fits') =>
+    authorityFor({ insuredValue, guide }, DEFAULT_RULES);
 
   it.each([
     [1, 'underwriter'],
@@ -35,13 +36,19 @@ describe('approval ladder', () => {
     [10_000_001, 'senior'],
     [50_000_000, 'senior'],
     [50_000_001, 'cuo'],
-  ])('$%d of insured value needs the %s', (value, role) => expect(quoteFor(value)).toBe(role));
+  ])('$%d of insured value needs the %s, to quote or to decline', (value, role) =>
+    expect(authority(value)).toEqual({ quote: role, decline: role }),
+  );
 
-  it('takes an exception to a senior underwriter, whatever its size', () => {
-    expect(quoteFor(1, true)).toBe('senior');
+  it('takes a reason to refer to a senior underwriter, whatever its size', () => {
+    expect(authority(1, 'refer')).toEqual({ quote: 'senior', decline: 'senior' });
+  });
+  it('lets an underwriter decline what the guide declines, but not quote it', () => {
+    expect(authority(1, 'decline')).toEqual({ quote: 'senior', decline: 'underwriter' });
+    expect(authority(20_000_000, 'decline')).toEqual({ quote: 'senior', decline: 'senior' });
   });
   it('never lowers a level because of an exception', () => {
-    expect(quoteFor(60_000_000, true)).toBe('cuo');
+    expect(authority(60_000_000, 'refer')).toEqual({ quote: 'cuo', decline: 'cuo' });
   });
   it('refuses limits that are out of order, and a guide with a type missing', () => {
     const isValid = (rules: object) =>
@@ -185,10 +192,13 @@ describe('appetite checks', () => {
     expect(result('buildingTypes', facts({}, { construction: 'Wood frame' }))).toBe('refer');
     expect(result('buildingTypes', facts({}, { construction: 'Mixed' }))).toBe('unknown');
   });
-  it('treats a business we decline as an exception, so an underwriter cannot quote it', () => {
-    const declined = facts({ businessClass: 'explosives' });
-    expect(isException(runChecks(declined, [], DEFAULT_RULES, today))).toBe(true);
-    expect(isException(runChecks(facts(), [], DEFAULT_RULES, today))).toBe(false);
+  it('sums up how a file stands against the guide', () => {
+    const stands = (p = facts()) => guideResult(runChecks(p, [], DEFAULT_RULES, today));
+    expect(stands()).toBe('fits');
+    expect(stands(facts({}, { construction: 'Wood frame' }))).toBe('refer');
+    const fireworks = { businessClass: 'explosives' } as const;
+    expect(stands(facts(fireworks))).toBe('decline');
+    expect(stands(facts(fireworks, { construction: 'Wood frame' }))).toBe('decline');
   });
   it('says unknown, not pass, when there are no financials', () =>
     expect(result('financials')).toBe('unknown'));
@@ -211,15 +221,17 @@ describe('appetite checks', () => {
 });
 
 describe('agreeing with the recommendation', () => {
-  const quote = { recommendation: 'quote', requiredRole: 'senior' } as const;
-  const refer = { recommendation: 'refer', requiredRole: 'senior' } as const;
+  const authority = { quote: 'senior', decline: 'senior' } as const;
   it.each([
-    ['refer', 'underwriter', quote, true],
-    ['refer', 'senior', quote, false],
-    ['decline', 'senior', quote, false],
-    ['quote', 'senior', refer, true],
-    ['decline', 'underwriter', refer, false],
-  ] as const)('%s by the %s', (action, role, advice, agrees) =>
-    expect(followsAdvice({ action, role }, advice)).toBe(agrees),
+    ['refer', 'underwriter', 'quote', true],
+    ['refer', 'underwriter', 'decline', true],
+    ['refer', 'senior', 'quote', false],
+    ['refer', 'senior', 'decline', false],
+    ['decline', 'senior', 'quote', false],
+    ['quote', 'senior', 'decline', false],
+    ['quote', 'senior', 'refer', true],
+    ['decline', 'senior', 'refer', true],
+  ] as const)('%s by the %s when told to %s: %s', (action, role, recommendation, agrees) =>
+    expect(followsAdvice({ action, role }, { recommendation, authority })).toBe(agrees),
   );
 });

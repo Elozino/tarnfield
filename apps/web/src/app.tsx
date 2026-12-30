@@ -37,10 +37,7 @@ const Only = ({
   can(person.role, needs) ? (
     children
   ) : (
-    <Page
-      title="Your role cannot open this page"
-      lead="The Rules page shows what each role can do."
-    >
+    <Page title="Your role cannot open this page" lead="The Guide shows what each role can do.">
       <Link to="/rules" className={TEXT_LINK}>
         See what each role can do
       </Link>

@@ -1,10 +1,12 @@
 import {
   Action,
+  type Authority,
   type DecidingRole,
   DecidingRoleSchema,
   followsAdvice,
+  guideResult,
+  type GuideResult,
   isDecidingRole,
-  isException,
   LEVEL,
   NOTICE,
   type Person,
@@ -15,11 +17,14 @@ import {
 } from '@tarnfield/shared';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { ACTION_LABEL, usd } from '@/lib/format';
+import { ACTION_LABEL } from '@/lib/format';
 import { useAction } from '@/lib/queries';
 import { PRIMARY_BUTTON } from '../buttons';
 import { Field, INPUT, RADIO, TextField } from '../form';
 import { ARRIVES, delay, Notice, Problem, Sheet, SHEET } from '../frame';
+
+/** The two decisions that close a file. */
+type ClosingAction = keyof Authority;
 
 const CHOICE: Record<Action, string> = {
   quote: 'has-checked:bg-quote-tint has-checked:border-quote',
@@ -27,11 +32,22 @@ const CHOICE: Record<Action, string> = {
   decline: 'has-checked:bg-decline-tint has-checked:border-decline',
 };
 
+/** Why this file is not theirs to quote. */
+const WHY_NOT: Record<GuideResult, string> = {
+  fits: 'The insured value is above your limit.',
+  refer: 'This file has a reason to refer, so it goes to someone more senior, whatever its size.',
+  decline: 'This is a type of business the guide declines.',
+};
+
 /** What to pick at first. Nothing, when a senior person has to weigh up a referred file. */
-function startingAction({ recommendation }: Preparation, isBeyondRole: boolean) {
-  if (recommendation === Action.decline) return Action.decline;
-  if (isBeyondRole) return Action.refer;
-  return recommendation === Action.quote ? Action.quote : null;
+function startingAction(
+  { recommendation }: Preparation,
+  canClose: (action: ClosingAction) => boolean,
+): Action | null {
+  if (recommendation === Action.decline || recommendation === Action.quote) {
+    return canClose(recommendation) ? recommendation : Action.refer;
+  }
+  return canClose(Action.quote) ? null : Action.refer;
 }
 
 /** Deciding also approves this email, so it is here to be read first. */
@@ -58,26 +74,25 @@ function DecisionForm({
   submission,
   preparation,
   role,
+  authority,
 }: {
   submission: SubmissionDetail;
   preparation: Preparation;
   role: DecidingRole;
+  authority: Authority;
 }) {
-  const { recommendation, insuredValue, checks } = preparation;
-  const needed = preparation.requiredRole ?? role;
+  const { recommendation, checks } = preparation;
   // Only to help: the server checks again, and it has the last word.
-  const isBeyondRole = LEVEL[role] < LEVEL[needed];
+  const canClose = (closing: ClosingAction) => LEVEL[role] >= LEVEL[authority[closing]];
   const above = rolesAbove(role);
-  const [action, setAction] = useState(() => startingAction(preparation, isBeyondRole));
+  const [action, setAction] = useState(() => startingAction(preparation, canClose));
   const [premium, setPremium] = useState('');
-  const [referTo, setReferTo] = useState(isBeyondRole ? needed : above[0]);
+  const [referTo, setReferTo] = useState(canClose(Action.quote) ? above[0] : authority.quote);
   const [reason, setReason] = useState('');
 
-  const isTooMuch = action === Action.quote && isBeyondRole;
+  const isTooMuch = action !== null && action !== Action.refer && !canClose(action);
   const goesAgainst =
-    action &&
-    recommendation &&
-    !followsAdvice({ action, role }, { recommendation, requiredRole: needed });
+    action && recommendation && !followsAdvice({ action, role }, { recommendation, authority });
   const decide = useAction(() =>
     api.post(`submissions/${submission.id}/decisions`, {
       preparationId: preparation.id,
@@ -101,11 +116,9 @@ function DecisionForm({
       }}
     >
       <h2>Your decision</h2>
-      {isBeyondRole && (
+      {!canClose(Action.quote) && (
         <p className="text-soft">
-          {isException(checks)
-            ? `This file is an exception to the appetite guide, so a quote needs the ${ROLE_LABEL[needed]}.`
-            : `At ${usd(insuredValue)} of insured value, a quote needs the ${ROLE_LABEL[needed]}.`}
+          {WHY_NOT[guideResult(checks)]} Only the {ROLE_LABEL[authority.quote]} can quote it.
         </p>
       )}
       <fieldset className="mb-4 grid gap-2 sm:auto-cols-fr sm:grid-flow-col">
@@ -127,7 +140,9 @@ function DecisionForm({
         ))}
       </fieldset>
       {isTooMuch && (
-        <Notice>This quote needs the {ROLE_LABEL[needed]}. Choose Refer to pass it up.</Notice>
+        <Notice>
+          This {action} needs the {ROLE_LABEL[authority[action]]}. Choose Refer to pass it up.
+        </Notice>
       )}
       {action === Action.quote && !isTooMuch && (
         <TextField
@@ -189,12 +204,20 @@ export function Decision({
   person: Person;
 }) {
   const holder = submission.assignedRole;
-  if (!isDecidingRole(role) || LEVEL[role] < LEVEL[holder]) {
+  const { authority } = submission;
+  if (!authority || !isDecidingRole(role) || LEVEL[role] < LEVEL[holder]) {
     return (
       <Sheet title="Decision">
         <p className="mb-0">This file is with the {ROLE_LABEL[holder]}.</p>
       </Sheet>
     );
   }
-  return <DecisionForm submission={submission} preparation={preparation} role={role} />;
+  return (
+    <DecisionForm
+      submission={submission}
+      preparation={preparation}
+      role={role}
+      authority={authority}
+    />
+  );
 }
