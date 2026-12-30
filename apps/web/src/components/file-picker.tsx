@@ -21,7 +21,10 @@ export function FilePicker({
 
   return (
     <>
-      <Field label="Files" hint="PDF, Excel, CSV or text, up to 8.">
+      <Field
+        label="Files"
+        hint="PDF, Excel, CSV or text, up to 8. Each one is checked for scripts and macros before it is opened."
+      >
         {(id) => (
           <input
             id={id}

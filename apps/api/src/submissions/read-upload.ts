@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import type { Upload } from '@tarnfield/shared';
 import readExcel, { readSheetNames } from 'read-excel-file/node';
 import { extractText, getDocumentProxy } from 'unpdf';
-import type { IncomingFile } from './submissions.service.js';
+import { findThreat } from './find-threat.js';
+import type { BlockedFile, IncomingFile } from './submissions.service.js';
 
 const MAX_TEXT = 200_000;
 const MAX_SHEETS = 20;
@@ -24,12 +26,34 @@ const READERS: Record<string, Reader> = {
   md: { mimeType: TEXT, read: readPlain },
 };
 
+/** What came with an email, once every file has been checked. */
+export interface OpenedUploads {
+  files: IncomingFile[];
+  blocked: BlockedFile[];
+}
+
+/** Checks each file before opening it. A dangerous one is not read, and not kept. */
+export async function openUploads(uploads: Upload[]): Promise<OpenedUploads> {
+  const checked = uploads.map(({ name, kind, base64 }) => {
+    const original = Buffer.from(base64, 'base64');
+    return { name, kind, original, threat: findThreat(original) };
+  });
+  return {
+    files: await Promise.all(checked.filter(({ threat }) => !threat).map(readFile)),
+    blocked: checked.flatMap(({ name, original, threat }) =>
+      threat ? [{ name, threat, sha256: createHash('sha256').update(original).digest('hex') }] : [],
+    ),
+  };
+}
+
 /** Turns a file into the text the agents read and quotes are checked against. */
-export async function readUpload(file: Upload): Promise<IncomingFile> {
-  const { name, kind } = file;
+async function readFile({
+  name,
+  kind,
+  original,
+}: Pick<IncomingFile, 'name' | 'kind' | 'original'>): Promise<IncomingFile> {
   const reader = READERS[name.split('.').at(-1)?.toLowerCase() ?? ''];
   if (!reader) throw new BadRequestException(`${name}: use PDF, Excel (.xlsx), CSV or text files.`);
-  const original = Buffer.from(file.base64, 'base64');
   // Postgres text cannot hold a null character.
   const content = (await reader.read(original, name)).replaceAll('\u0000', '').trim();
   if (!content) throw new BadRequestException(`${name} is empty.`);

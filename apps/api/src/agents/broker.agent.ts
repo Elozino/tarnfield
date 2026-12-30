@@ -17,6 +17,7 @@ export function writeBrokerEmail(
 Your job: write a short email asking the broker for what is missing.
 
 - List every missing item, one per line starting with "- ", using the wording you are given.
+- A clean copy of a file is asked for when our check blocked it. Say plainly that we did not open or keep that file. Do not accuse the broker of anything.
 - Say the submission has been received and that an underwriter will look at it once these arrive.
 - Do not say or hint whether Tarnfield will quote or decline, or at what price. Do not ask for anything not on the list.
 - Plain, warm and brief: under 130 words. Sign off as "Tarnfield submissions team".`,

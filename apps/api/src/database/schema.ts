@@ -90,6 +90,21 @@ export const documents = pgTable(
   (t) => [index('documents_submission').on(t.submissionId)],
 );
 
+/** Files that were not safe to open. Only their name and the reason are kept, never the file. */
+export const blockedFiles = pgTable(
+  'blocked_files',
+  {
+    id: id(),
+    submissionId: submissionId(),
+    name: text('name').notNull(),
+    /** Follows the name: "contains a macro". */
+    threat: text('threat').notNull(),
+    sha256: text('sha256').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('blocked_files_submission').on(t.submissionId)],
+);
+
 /** One call to an agent: which model, which prompt, what it read and what it answered. */
 export const agentRuns = pgTable(
   'agent_runs',

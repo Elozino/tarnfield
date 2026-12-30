@@ -391,6 +391,31 @@ describe('files from brokers', () => {
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(pdf.sha256);
   });
 
+  it('blocks a dangerous file, asks for a clean copy, and carries on with the reply', async () => {
+    const s = await prepare('harlow');
+    const [blocked] = s.blockedFiles;
+    expect(blocked).toMatchObject({ name: 'Claims history.pdf', threat: 'contains a script' });
+    // It is not kept, and no agent was given a word of it.
+    expect(s.documents.map((d) => d.name)).not.toContain('Claims history.pdf');
+    expect(JSON.stringify(s.documents)).not.toContain('Allow this document to run');
+    expect(s.events.map((e) => e.action)).toContain('Blocked a file: Claims history.pdf');
+
+    expect(s.status).toBe('needs_check');
+    const [draft] = s.messages;
+    expect(draft!.body).toContain('A clean copy of Claims history.pdf');
+    const { subject, body } = draft!;
+    await call('ama', 'POST', `submissions/${s.id}/emails`, { subject, body });
+    await call('ama', 'POST', `samples/replies/${s.id}`);
+    await drain();
+    expect(await get(s.id)).toMatchObject({ status: 'ready', recommendation: 'quote' });
+  });
+
+  it('blocks a program that calls itself a PDF', async () => {
+    const { body } = await send([{ name: 'invoice.pdf', base64: base64('MZ\u0000\u0001') }]);
+    await drain();
+    expect((await get(body.id)).blockedFiles[0]?.threat).toBe('is a program, not a document');
+  });
+
   it.each([
     ['notes.docx', 'x', 'use PDF, Excel'],
     ['broken.pdf', 'x', 'could not be opened as a PDF'],
@@ -418,6 +443,7 @@ describe('the record', () => {
       'decisions',
       'preparations',
       'documents',
+      'blocked_files',
       'agent_runs',
       'messages',
       'policy_records',

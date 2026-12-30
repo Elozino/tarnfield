@@ -160,6 +160,16 @@ test('leads from a file to the guide it was checked against', async ({ page }) =
   ]);
 });
 
+test('tells people when a file was blocked, and drafts the email that sends it back', async ({
+  page,
+}) => {
+  await signIn(page, 'Ama Boateng');
+  await openSample(page, 'harlow');
+  await expect(page.getByText('We blocked Claims history.pdf. It contains a script')).toBeVisible();
+  await expect(page.getByLabel('Message')).toHaveValue(/A clean copy of Claims history\.pdf/);
+  await expect(page.getByRole('button', { name: 'Approve and send' })).toBeEnabled();
+});
+
 test('only the chief can change the rules', async ({ page }) => {
   const save = page.getByRole('button', { name: 'Change the guide' });
   await signIn(page, 'Imran Qureshi');

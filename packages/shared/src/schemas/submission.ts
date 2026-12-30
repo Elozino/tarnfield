@@ -29,7 +29,7 @@ export type PreparationStep = (typeof PreparationStep)[keyof typeof PreparationS
 
 export const STEP_LABEL: Record<PreparationStep, string> = {
   read: 'Reading agent reads the documents',
-  ask: 'Broker agent drafts an email about the missing details',
+  ask: 'Broker agent drafts an email to the broker',
   check: 'Checking agent looks for problems',
   advise: 'Recommendation agent writes its advice',
 };
@@ -70,7 +70,12 @@ export type ActorType = z.infer<typeof ActorTypeSchema>;
 const text = (what: string, max: number) => z.string().trim().min(1, `Enter ${what}.`).max(max);
 
 export const UploadSchema = z.object({
-  name: z.string().min(1).max(200),
+  /** On one line, because it is shown to people and to the agents. */
+  name: z
+    .string()
+    .min(1)
+    .max(120, 'Give the file a shorter name.')
+    .transform((name) => name.replace(/[\s<>]+/g, ' ').trim()),
   kind: DocumentKindSchema.exclude(['email', 'reply']),
   base64: z.string().max(7_000_000),
 });
@@ -202,6 +207,8 @@ export interface SubmissionDetail extends QueueItem {
   brokerEmail: string;
   preparation: Preparation | null;
   documents: DocumentView[];
+  /** Not safe to open. `threat` follows the name: "contains a macro". */
+  blockedFiles: { id: string; name: string; threat: string }[];
   messages: MessageView[];
   decisions: DecisionView[];
   events: EventView[];

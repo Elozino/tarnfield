@@ -30,6 +30,7 @@ import { type Database, InjectDb } from '../database/database.module.js';
 import {
   agentRuns,
   auditEvents,
+  blockedFiles,
   corrections,
   decisions,
   documents,
@@ -177,6 +178,11 @@ export class SubmissionQueriesService {
       .from(documents)
       .where(eq(documents.submissionId, id))
       .orderBy(asc(documents.createdAt));
+    const blocked = await this.db
+      .select()
+      .from(blockedFiles)
+      .where(eq(blockedFiles.submissionId, id))
+      .orderBy(asc(blockedFiles.createdAt));
     const mail = await this.db
       .select()
       .from(messages)
@@ -207,6 +213,7 @@ export class SubmissionQueriesService {
       failure: submission.failure,
       preparation: prep ? iso(prep) : null,
       documents: docs.map(iso),
+      blockedFiles: blocked.map(({ id: fileId, name, threat }) => ({ id: fileId, name, threat })),
       messages: mail.map(iso),
       decisions: made.map(({ decision, name, version }) => ({
         ...iso(decision),

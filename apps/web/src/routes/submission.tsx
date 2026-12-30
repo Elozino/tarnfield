@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { PRIMARY_BUTTON } from '@/components/buttons';
 import { PageFailure } from '@/components/failure';
-import { ARRIVES, BULLETS, Problem, Sheet, SHEET } from '@/components/frame';
+import { ARRIVES, BULLETS, Notice, Problem, Sheet, SHEET } from '@/components/frame';
 import { StatusText } from '@/components/labels';
 import { SubmissionSkeleton } from '@/components/loading';
 import { Advice, Checks } from '@/components/submission/advice';
@@ -123,6 +123,12 @@ export function SubmissionPage({ person }: { person: Person }) {
       <div className="w-full max-w-200 justify-self-end px-4 pt-10 pb-16 sm:px-8">
         <Heading submission={submission} />
         <Problem error={error} />
+        {submission.blockedFiles.map(({ id: fileId, name, threat }) => (
+          <Notice key={fileId}>
+            We blocked {name}. It {threat}, which is how viruses travel. We did not open it or keep
+            it.
+          </Notice>
+        ))}
         {isPreparing && <Progress step={submission.step} />}
         {status === SubmissionStatus.failed && <Failed submission={submission} canWork={canWork} />}
         {isClosed(status) && <Outcome submission={submission} />}

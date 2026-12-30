@@ -24,11 +24,11 @@ import {
 } from '@tarnfield/shared';
 import { eq } from 'drizzle-orm';
 import { type Database, InjectDb, type Transaction } from '../database/database.module.js';
-import { corrections, documents, messages, submissions } from '../database/schema.js';
+import { blockedFiles, corrections, documents, messages, submissions } from '../database/schema.js';
 import { recordEvent } from '../audit/audit-log.js';
 import { type Sample, SAMPLES, sampleUploads } from '../samples/samples.js';
 import { enqueue } from './job-queue.js';
-import { readUpload } from './read-upload.js';
+import { openUploads } from './read-upload.js';
 
 export interface IncomingFile {
   kind: DocumentKind;
@@ -37,6 +37,12 @@ export interface IncomingFile {
   original: Buffer;
   mimeType: string;
 }
+/** A file that was not safe to open. We keep what it was called and why, never the file. */
+export interface BlockedFile {
+  name: string;
+  threat: string;
+  sha256: string;
+}
 /** An email as it reaches the shared inbox, with its files already read as text. */
 export interface Incoming {
   brokerName: string;
@@ -44,6 +50,7 @@ export interface Incoming {
   subject: string;
   body: string;
   files: IncomingFile[];
+  blocked: BlockedFile[];
   sampleId?: string;
 }
 
@@ -82,14 +89,15 @@ export class SubmissionsService {
           files: input.files.map((file) => file.name),
         },
       });
+      await this.keepBlocked(tx, submission!.id, input.blocked);
       await enqueue(tx, submission!.id);
       return submission!.id;
     });
   }
 
   async receiveSample({ id, ...email }: Sample, actor: string) {
-    const files = await Promise.all((await sampleUploads(id)).map(readUpload));
-    return this.receive({ ...email, files, sampleId: id }, actor);
+    const opened = await openUploads(await sampleUploads(id));
+    return this.receive({ ...email, ...opened, sampleId: id }, actor);
   }
 
   private async addDocuments(
@@ -97,7 +105,7 @@ export class SubmissionsService {
     submissionId: string,
     kind: DocumentKind,
     name: string,
-    input: Pick<Incoming, 'body' | 'files'>,
+    input: Pick<Incoming, 'body' | 'files' | 'blocked'>,
   ) {
     const start = Date.now();
     await tx.insert(documents).values(
@@ -119,6 +127,24 @@ export class SubmissionsService {
     );
   }
 
+  private async keepBlocked(tx: Transaction, submissionId: string, blocked: BlockedFile[]) {
+    if (!blocked.length) return;
+    // By the same clock as the documents, because the pipeline compares the two.
+    const createdAt = new Date();
+    await tx
+      .insert(blockedFiles)
+      .values(blocked.map((file) => ({ ...file, submissionId, createdAt })));
+    for (const { name, threat, sha256 } of blocked) {
+      await recordEvent(tx, {
+        submissionId,
+        actorType: ActorType.system,
+        actor: 'File check',
+        action: `Blocked a file: ${name}`,
+        detail: { why: `It ${threat}. It was not opened or kept.`, sha256 },
+      });
+    }
+  }
+
   /** The reply that comes with a sample, for whoever plays the broker. */
   async replyWithSample(submissionId: string, actor: string) {
     const [submission] = await this.db
@@ -127,10 +153,14 @@ export class SubmissionsService {
       .where(eq(submissions.id, submissionId));
     const body = SAMPLES.find(({ id }) => id === submission?.sampleId)?.reply;
     if (!body) throw new BadRequestException('There is no sample reply for this submission.');
-    await this.reply(submissionId, { body, files: [] }, actor);
+    await this.reply(submissionId, { body, files: [], blocked: [] }, actor);
   }
 
-  async reply(submissionId: string, content: Pick<Incoming, 'body' | 'files'>, actor: string) {
+  async reply(
+    submissionId: string,
+    content: Pick<Incoming, 'body' | 'files' | 'blocked'>,
+    actor: string,
+  ) {
     await this.db.transaction(async (tx) => {
       const submission = await this.lock(tx, submissionId);
       if (isClosed(submission.status)) throw new ConflictException('This submission is closed.');
@@ -148,6 +178,7 @@ export class SubmissionsService {
         action: 'Broker replied',
         detail: { files: content.files.map((file) => file.name) },
       });
+      await this.keepBlocked(tx, submissionId, content.blocked);
       await this.prepareAgain(tx, submissionId);
     });
   }

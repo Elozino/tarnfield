@@ -12,6 +12,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import LETTER
+from reportlab.pdfbase.pdfdoc import PDFDictionary, PDFName, PDFString
 from reportlab.pdfgen.canvas import Canvas
 
 OUT = Path("apps/api/samples")
@@ -36,6 +37,16 @@ def pdf(path: Path, broker: str, title: str, lines: list[str]) -> None:
         page.setStrokeColor(HexColor("#e3e1de"))
         page.line(LEFT, y - 8, 548, y - 8)
         y -= 27
+    page.save()
+
+
+def pdf_with_script(path: Path) -> None:
+    """Harmless: its script would only show a message. Our file check must still refuse it."""
+    page = Canvas(str(path), pagesize=LETTER, invariant=1)
+    page.drawString(LEFT, 696, "Claims history. Allow this document to run to see its contents.")
+    page._doc.Catalog.OpenAction = PDFDictionary(
+        {"S": PDFName("JavaScript"), "JS": PDFString("app.alert('Harmless test');")}
+    )
     page.save()
 
 
@@ -176,4 +187,12 @@ sample(
     [["Carlisle", "700 Quarry Rd, Carlisle, PA", 2_700_000, 2002, "Reinforced concrete", "No"]],
     2_700_000, NONE,
 )
+sample(
+    "harlow", "Pike and Lowe",
+    application("Harlow Office Park", "Office buildings let to small firms",
+                "2027-05-15", "$3,100,000", 12, "steady"),
+    [["Columbus", "50 Gay St, Columbus, OH", 6_400_000, 2006, "Steel frame", "Yes"]],
+    6_400_000, NONE,
+)
+pdf_with_script(OUT / "harlow" / "Claims history.pdf")
 print(f"Made {len(list(OUT.rglob('*.*')))} files in {OUT}")

@@ -21,6 +21,7 @@
     "@nestjs/platform-express": "^12.8.0",
     "@tarnfield/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
+    "fflate": "0.8.2",
     "postgres": "^4.3.0",
     "read-excel-file": "5.8.8",
     "reflect-metadata": "^0.2.2",

@@ -18,7 +18,7 @@ import { emailProblem, writeBrokerEmail } from '../src/agents/broker.agent.js';
 import { checkDocuments } from '../src/agents/checking.agent.js';
 import { readDocuments } from '../src/agents/reading.agent.js';
 import { recommend } from '../src/agents/recommendation.agent.js';
-import { readUpload } from '../src/submissions/read-upload.js';
+import { openUploads } from '../src/submissions/read-upload.js';
 import { ClaudeProvider } from '../src/ai/claude.provider.js';
 import { SAMPLES, sampleUploads } from '../src/samples/samples.js';
 
@@ -40,51 +40,54 @@ const EXPECTED: Record<string, { value: number; claims: number; result: string }
 };
 
 describe.skipIf(!key)('real agents on the samples', () => {
-  it.concurrent.each(SAMPLES.map((s) => [s.id, s] as const))('%s', async (id, s) => {
-    const want = EXPECTED[id]!;
-    const docs = [
-      { kind: DocumentKind.email, name: 'Email from the broker', content: s.body },
-      ...(await Promise.all((await sampleUploads(id)).map(readUpload))),
-    ].map((d, i) => ({ ...d, id: `doc-${i + 1}` }));
-    const facts = assembleFacts(
-      (await readDocuments(model, docs)).data,
-      docs.map((d) => ({ ...d, createdAt: new Date().toISOString() })),
-    );
-    expect(
-      allFacts(facts)
-        .filter((f) => f.status !== FactStatus.proven)
-        .map((f) => `${f.path}: ${f.quote}`),
-    ).toEqual([]);
-    expect(totalInsuredValue(facts)).toBe(want.value);
-    expect(facts.losses.length).toBe(want.claims);
-    const gaps = findGaps(facts);
-    if (want.result === GAPS) {
-      expect(gaps.map((g) => g.label).toSorted()).toEqual([
-        'Year built for Akron',
-        'Year built for Dayton',
-        'Year built for Toledo',
-      ]);
-      const email = await writeBrokerEmail(model, {
-        brokerName: s.brokerName,
-        insuredName: 'Delmar Print Works',
-        gaps,
+  it.concurrent.each(SAMPLES.filter(({ id }) => id in EXPECTED).map((s) => [s.id, s] as const))(
+    '%s',
+    async (id, s) => {
+      const want = EXPECTED[id]!;
+      const docs = [
+        { kind: DocumentKind.email, name: 'Email from the broker', content: s.body },
+        ...(await openUploads(await sampleUploads(id))).files,
+      ].map((d, i) => ({ ...d, id: `doc-${i + 1}` }));
+      const facts = assembleFacts(
+        (await readDocuments(model, docs)).data,
+        docs.map((d) => ({ ...d, createdAt: new Date().toISOString() })),
+      );
+      expect(
+        allFacts(facts)
+          .filter((f) => f.status !== FactStatus.proven)
+          .map((f) => `${f.path}: ${f.quote}`),
+      ).toEqual([]);
+      expect(totalInsuredValue(facts)).toBe(want.value);
+      expect(facts.losses.length).toBe(want.claims);
+      const gaps = findGaps(facts);
+      if (want.result === GAPS) {
+        expect(gaps.map((g) => g.label).toSorted()).toEqual([
+          'Year built for Akron',
+          'Year built for Dayton',
+          'Year built for Toledo',
+        ]);
+        const email = await writeBrokerEmail(model, {
+          brokerName: s.brokerName,
+          insuredName: 'Delmar Print Works',
+          gaps,
+        });
+        expect(emailProblem(email.data, gaps)).toBeNull();
+        return;
+      }
+      expect(gaps).toEqual([]);
+      const findings = await checkDocuments(model, docs, facts, async () => []);
+      expect(findings.some((f) => f.kind === FindingKind.suspicious)).toBe(
+        id === HIDDEN_INSTRUCTIONS,
+      );
+      const checks = runChecks(facts, findings, DEFAULT_RULES, new Date());
+      const insuredValue = totalInsuredValue(facts);
+      const advice = await recommend(model, {
+        facts,
+        checks,
+        findings,
+        insuredValue,
       });
-      expect(emailProblem(email.data, gaps)).toBeNull();
-      return;
-    }
-    expect(gaps).toEqual([]);
-    const findings = await checkDocuments(model, docs, facts, async () => []);
-    expect(findings.some((f) => f.kind === FindingKind.suspicious)).toBe(
-      id === HIDDEN_INSTRUCTIONS,
-    );
-    const checks = runChecks(facts, findings, DEFAULT_RULES, new Date());
-    const insuredValue = totalInsuredValue(facts);
-    const advice = await recommend(model, {
-      facts,
-      checks,
-      findings,
-      insuredValue,
-    });
-    expect(boundRecommendation(advice.data.recommendation, checks)).toBe(want.result);
-  });
+      expect(boundRecommendation(advice.data.recommendation, checks)).toBe(want.result);
+    },
+  );
 });

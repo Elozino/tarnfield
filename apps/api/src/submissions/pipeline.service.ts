@@ -6,6 +6,7 @@ import {
   boundRecommendation,
   type Check,
   type Correction,
+  DocumentKind,
   FactStatus,
   findGaps,
   type Gap,
@@ -28,7 +29,7 @@ import { readDocuments } from '../agents/reading.agent.js';
 import { recommend } from '../agents/recommendation.agent.js';
 import type { ModelProvider } from '../ai/model-provider.js';
 import { type Database, InjectDb } from '../database/database.module.js';
-import { corrections, documents, people, submissions } from '../database/schema.js';
+import { blockedFiles, corrections, documents, people, submissions } from '../database/schema.js';
 import { RulesService } from '../rules/rules.service.js';
 import { DOCUMENT_TEXT } from './document-text.js';
 import { AgentRunsService } from './agent-runs.service.js';
@@ -49,6 +50,8 @@ interface OpenFile {
   insuredName: string;
   insuredValue: number;
 }
+
+const EMAILS: DocumentKind[] = [DocumentKind.email, DocumentKind.reply];
 
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
@@ -114,10 +117,25 @@ export class PipelineService {
       rules,
       rulesVersion,
       facts,
-      gaps: findGaps(facts),
+      gaps: [...(await this.filesToSendAgain(submission.id, files)), ...findGaps(facts)],
       insuredName: facts.scalars.insuredName?.value ?? submission.insuredName,
       insuredValue: totalInsuredValue(facts),
     };
+  }
+
+  /** Files we blocked, until the broker's next email answers the request for a clean copy. */
+  private async filesToSendAgain(submissionId: string, files: DocumentText[]): Promise<Gap[]> {
+    const blocked = await this.db
+      .select()
+      .from(blockedFiles)
+      .where(eq(blockedFiles.submissionId, submissionId));
+    const lastEmail = files.findLast(({ kind }) => EMAILS.includes(kind));
+    return blocked
+      .filter(({ createdAt }) => !lastEmail || createdAt >= lastEmail.createdAt)
+      .map(({ id, name, threat }) => ({
+        path: `file:${id}`,
+        label: `A clean copy of ${name}, because the one we got ${threat}`,
+      }));
   }
 
   /** Step 2, when a value cannot be found in the documents: stop until a person has checked it. */
@@ -142,7 +160,7 @@ export class PipelineService {
     return {
       insuredName,
       status: SubmissionStatus.needs_check,
-      headline: `${counted(gaps.length, 'detail is', 'details are')} missing. The email to the broker is ready to approve`,
+      headline: `${counted(gaps.length, 'thing is', 'things are')} needed from the broker. The email is ready to approve`,
       preparation: withoutAdvice(file),
       draft: {
         ...email,

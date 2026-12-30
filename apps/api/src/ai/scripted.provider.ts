@@ -33,6 +33,7 @@ const CLASSES: [RegExp, BusinessClass][] = [
   [/refrigerated/i, BusinessClass.cold_storage],
   [/print/i, BusinessClass.printing],
   [/retail/i, BusinessClass.retail],
+  [/office/i, BusinessClass.office],
   [/hotel/i, BusinessClass.hospitality],
   [/processing/i, BusinessClass.food_processing],
   [/machin/i, BusinessClass.machine_shop],

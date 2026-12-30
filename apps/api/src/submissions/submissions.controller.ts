@@ -19,7 +19,7 @@ import { CurrentPerson, Needs } from '../auth/decorators.js';
 import { sendFile } from '../common/send-file.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { DecisionsService } from './decisions.service.js';
-import { readUpload } from './read-upload.js';
+import { openUploads } from './read-upload.js';
 import { SubmissionQueriesService } from './submission-queries.service.js';
 import { SubmissionsService } from './submissions.service.js';
 
@@ -60,8 +60,8 @@ export class SubmissionsController {
     @CurrentPerson() person: Person,
     @Body(new ZodValidationPipe(CreateSubmissionSchema)) body: CreateSubmissionInput,
   ) {
-    const files = await Promise.all(body.files.map(readUpload));
-    return { id: await this.submissions.receive({ ...body, files }, addedBy(person)) };
+    const opened = await openUploads(body.files);
+    return { id: await this.submissions.receive({ ...body, ...opened }, addedBy(person)) };
   }
 
   @Post(':id/replies')
@@ -72,8 +72,8 @@ export class SubmissionsController {
     @SubmissionId() id: string,
     @Body(new ZodValidationPipe(AddReplySchema)) body: AddReplyInput,
   ) {
-    const files = await Promise.all(body.files.map(readUpload));
-    await this.submissions.reply(id, { body: body.body, files }, addedBy(person));
+    const opened = await openUploads(body.files);
+    await this.submissions.reply(id, { body: body.body, ...opened }, addedBy(person));
   }
 
   @Post(':id/corrections')
