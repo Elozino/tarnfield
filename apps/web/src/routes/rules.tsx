@@ -10,7 +10,9 @@ import {
 import { useState } from 'react';
 import { PRIMARY_BUTTON } from '@/components/buttons';
 import { Field, INPUT, TextField } from '@/components/form';
-import { BULLETS, COLUMNS, Loading, Page, Problem, SHEET } from '@/components/frame';
+import { PageFailure } from '@/components/failure';
+import { BULLETS, COLUMNS, Page, Problem, SHEET } from '@/components/frame';
+import { RulesSkeleton } from '@/components/loading';
 import { api } from '@/lib/api';
 import { usd, when } from '@/lib/format';
 import { rulesQuery, useAction } from '@/lib/queries';
@@ -192,8 +194,9 @@ function Editor({ view, canEdit }: { view: RulesView; canEdit: boolean }) {
 }
 
 export function RulesPage({ person }: { person: Person }) {
-  const { data, error } = useQuery(rulesQuery);
-  if (!data) return error ? <Problem error={error} /> : <Loading />;
+  const { data, error, refetch } = useQuery(rulesQuery);
+  if (!data)
+    return error ? <PageFailure error={error} onRetry={() => void refetch()} /> : <RulesSkeleton />;
   const canEdit = person.role === Role.cuo;
   return (
     <Page

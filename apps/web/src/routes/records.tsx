@@ -3,13 +3,14 @@ import { useDeferredValue, useState } from 'react';
 import { TEXT_BUTTON } from '@/components/buttons';
 import { TextField } from '@/components/form';
 import { LIST, Notice, Page, Problem } from '@/components/frame';
+import { LineSkeleton, RowsSkeleton } from '@/components/loading';
 import { SubmissionRow } from '@/components/submission-row';
 import { when } from '@/lib/format';
 import { recordCheckQuery, recordsQuery } from '@/lib/queries';
 
 function Seal() {
   const { data, error, refetch } = useQuery(recordCheckQuery);
-  if (!data) return <Problem error={error} />;
+  if (!data) return error ? <Problem error={error} onRetry={refetch} /> : <LineSkeleton />;
   if (!data.ok) {
     return (
       <Notice>
@@ -31,7 +32,7 @@ function Seal() {
 export function RecordsPage() {
   const [text, setText] = useState('');
   const search = useDeferredValue(text);
-  const { data, error } = useQuery(recordsQuery(search));
+  const { data, error, refetch } = useQuery(recordsQuery(search));
   return (
     <Page
       title="Records"
@@ -46,17 +47,20 @@ export function RecordsPage() {
         value={text}
         onChange={setText}
       />
-      <Problem error={error} />
+      <Problem error={error} onRetry={refetch} />
+      {!data && !error && <RowsSkeleton />}
       {data?.length === 0 && (
         <p className="text-soft">
           {search ? `Nothing matches “${search}”.` : 'No submissions yet.'}
         </p>
       )}
-      <ul className={LIST}>
-        {data?.map((item) => (
-          <SubmissionRow key={item.id} item={item} note={`Received ${when(item.receivedAt)}`} />
-        ))}
-      </ul>
+      {data && data.length > 0 && (
+        <ul className={LIST}>
+          {data.map((item) => (
+            <SubmissionRow key={item.id} item={item} note={`Received ${when(item.receivedAt)}`} />
+          ))}
+        </ul>
+      )}
     </Page>
   );
 }

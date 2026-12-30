@@ -5,6 +5,7 @@ import { PRIMARY_BUTTON, SECONDARY_BUTTON, TEXT_LINK } from '@/components/button
 import { FilePicker } from '@/components/file-picker';
 import { TextField } from '@/components/form';
 import { COLUMNS, LIST, Page, Problem, SHEET } from '@/components/frame';
+import { SamplesSkeleton } from '@/components/loading';
 import { api } from '@/lib/api';
 import { samplesQuery, useAction } from '@/lib/queries';
 import { type PickedFile, toUploads } from '@/lib/uploads';
@@ -25,26 +26,30 @@ function Samples() {
   return (
     <section>
       <h2>Sample emails</h2>
-      <Problem error={send.error ?? samples.error} />
-      <ul className={LIST}>
-        {samples.data?.map(({ id, subject, brokerName, shows }) => (
-          <li key={id} className="flex items-center justify-between gap-4 px-5 py-3">
-            <span>
-              <strong className="block">{subject}</strong>
-              <span className="text-sm text-soft">
-                {brokerName}. {shows}.
+      <Problem error={send.error} />
+      {!samples.data && <Problem error={samples.error} onRetry={samples.refetch} />}
+      {samples.isPending && <SamplesSkeleton />}
+      {samples.data && (
+        <ul className={LIST}>
+          {samples.data.map(({ id, subject, brokerName, shows }) => (
+            <li key={id} className="flex items-center justify-between gap-4 px-5 py-3">
+              <span>
+                <strong className="block">{subject}</strong>
+                <span className="text-sm text-soft">
+                  {brokerName}. {shows}.
+                </span>
               </span>
-            </span>
-            <button
-              className={SECONDARY_BUTTON}
-              disabled={send.isPending}
-              onClick={() => send.mutate(id)}
-            >
-              Send in
-            </button>
-          </li>
-        ))}
-      </ul>
+              <button
+                className={SECONDARY_BUTTON}
+                disabled={send.isPending}
+                onClick={() => send.mutate(id)}
+              >
+                Send in
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

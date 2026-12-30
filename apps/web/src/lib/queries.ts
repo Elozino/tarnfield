@@ -10,7 +10,7 @@ import {
   type SubmissionDetail,
   SubmissionStatus,
 } from '@tarnfield/shared';
-import { api } from './api';
+import { api, ApiError } from './api';
 
 export const sessionQuery = queryOptions({
   queryKey: ['session'],
@@ -24,14 +24,15 @@ export const peopleQuery = queryOptions({
 export const queueQuery = queryOptions({
   queryKey: ['submissions'],
   queryFn: () => api.get<QueueView>('submissions'),
-  refetchInterval: 3000,
+  // A page that never loaded waits for “Try again”, so it does not flicker.
+  refetchInterval: ({ state }) => state.data && 3000,
 });
 export const submissionQuery = (id: string) =>
   queryOptions({
     queryKey: ['submissions', id],
     queryFn: () => api.get<SubmissionDetail>(`submissions/${id}`),
     refetchInterval: ({ state }) =>
-      state.data?.status === SubmissionStatus.preparing ? 1500 : 15_000,
+      state.data && (state.data.status === SubmissionStatus.preparing ? 1500 : 15_000),
   });
 export const samplesQuery = queryOptions({
   queryKey: ['samples'],
@@ -63,6 +64,10 @@ export function useAction<Input = void, Result = void>(
     onSuccess: async (result) => {
       await client.invalidateQueries();
       onDone?.(result);
+    },
+    // With no answer, the page may already be out of date: show what the server has.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 0) void client.invalidateQueries();
     },
   });
 }

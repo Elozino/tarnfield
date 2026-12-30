@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { api } from '@/lib/api';
 import { TEXT_BUTTON } from './buttons';
+import { Problem } from './frame';
 
 const LINK = 'border-b-2 px-0.5 py-5 max-sm:py-3';
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -70,6 +71,7 @@ export function AppShell({
       {!aiReady && (
         <Banner>No Claude API key is set, so new submissions cannot be prepared yet.</Banner>
       )}
+      <Problem error={signOut.error} />
       <main id="main">{children}</main>
     </>
   );

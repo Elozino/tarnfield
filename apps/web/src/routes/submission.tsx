@@ -11,8 +11,10 @@ import {
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { PRIMARY_BUTTON } from '@/components/buttons';
-import { ARRIVES, BULLETS, Loading, Problem, Sheet, SHEET } from '@/components/frame';
+import { PageFailure } from '@/components/failure';
+import { ARRIVES, BULLETS, Problem, Sheet, SHEET } from '@/components/frame';
 import { StatusText } from '@/components/labels';
+import { Lines, SubmissionSkeleton } from '@/components/loading';
 import { Advice, Checks } from '@/components/submission/advice';
 import { BrokerEmails } from '@/components/submission/broker-emails';
 import { Decision } from '@/components/submission/decision';
@@ -46,10 +48,11 @@ const Working = () => (
     <h2>
       <StatusText status={SubmissionStatus.preparing} />
     </h2>
-    <p className="mb-0">
+    <p className="mb-6">
       The agents read each document, check it against the appetite guide and prepare a
       recommendation. This page updates by itself.
     </p>
+    <Lines />
   </output>
 );
 
@@ -102,14 +105,19 @@ const PolicyRecord = ({ record }: { record: Record<string, unknown> }) => (
 
 export function SubmissionPage({ person }: { person: Person }) {
   const { id = '' } = useParams();
-  const { data: submission, error } = useQuery(submissionQuery(id));
+  const { data: submission, error, refetch } = useQuery(submissionQuery(id));
   const [openId, setOpenId] = useState<string>();
   const [passage, setPassage] = useState<Passage | null>(null);
   const showSource = ({ documentId, quote }: Source) => {
     setOpenId(documentId);
     setPassage({ documentId, quote, shownAt: Date.now() });
   };
-  if (!submission) return error ? <Problem error={error} /> : <Loading />;
+  if (!submission)
+    return error ? (
+      <PageFailure error={error} onRetry={() => void refetch()} />
+    ) : (
+      <SubmissionSkeleton />
+    );
 
   const { status, preparation, policyRecord } = submission;
   const isPreparing = status === SubmissionStatus.preparing;

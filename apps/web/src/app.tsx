@@ -3,7 +3,9 @@ import type { Session } from '@tarnfield/shared';
 import { Link, Route, Routes } from 'react-router';
 import { AppShell } from './components/app-shell';
 import { TEXT_LINK } from './components/buttons';
-import { Loading, Page, Problem } from './components/frame';
+import { CrashGuard, OfflineBar, PageFailure } from './components/failure';
+import { Page } from './components/frame';
+import { AppSkeleton } from './components/loading';
 import { sessionQuery } from './lib/queries';
 import { ChecklistPage } from './routes/checklist';
 import { InboxPage } from './routes/inbox';
@@ -26,22 +28,24 @@ function SignedIn({ session }: { session: Session }) {
   if (!person) return <SignInPage />;
   return (
     <AppShell {...session} person={person}>
-      <Routes>
-        <Route path="/" element={<QueuePage person={person} />} />
-        <Route path="/inbox" element={<InboxPage />} />
-        <Route path="/submissions/:id" element={<SubmissionPage person={person} />} />
-        <Route path="/records" element={<RecordsPage />} />
-        <Route path="/rules" element={<RulesPage person={person} />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <CrashGuard>
+        <Routes>
+          <Route path="/" element={<QueuePage person={person} />} />
+          <Route path="/inbox" element={<InboxPage />} />
+          <Route path="/submissions/:id" element={<SubmissionPage person={person} />} />
+          <Route path="/records" element={<RecordsPage />} />
+          <Route path="/rules" element={<RulesPage person={person} />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </CrashGuard>
     </AppShell>
   );
 }
 
-export function App() {
-  const { data: session, error } = useQuery(sessionQuery);
-  if (error && !session) return <Problem error={error} />;
-  if (!session) return <Loading />;
+function Pages() {
+  const { data: session, error, refetch } = useQuery(sessionQuery);
+  if (!session)
+    return error ? <PageFailure error={error} onRetry={() => void refetch()} /> : <AppSkeleton />;
   return (
     <Routes>
       <Route path="/checklist" element={<ChecklistPage />} />
@@ -49,3 +53,12 @@ export function App() {
     </Routes>
   );
 }
+
+export const App = () => (
+  <>
+    <CrashGuard>
+      <Pages />
+    </CrashGuard>
+    <OfflineBar />
+  </>
+);

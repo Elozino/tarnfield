@@ -12,7 +12,9 @@ import {
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { SECONDARY_BUTTON } from '@/components/buttons';
-import { LIST, Loading, Page, Problem, SHEET } from '@/components/frame';
+import { PageFailure } from '@/components/failure';
+import { LIST, Page, Problem, SHEET } from '@/components/frame';
+import { QueueSkeleton } from '@/components/loading';
 import { SubmissionRow } from '@/components/submission-row';
 import { duration } from '@/lib/format';
 import { queueQuery } from '@/lib/queries';
@@ -82,8 +84,9 @@ const Empty = ({ canAdd }: { canAdd: boolean }) => (
 );
 
 export function QueuePage({ person }: { person: Person }) {
-  const { data, error } = useQuery(queueQuery);
-  if (!data) return error ? <Problem error={error} /> : <Loading />;
+  const { data, error, refetch } = useQuery(queueQuery);
+  if (!data)
+    return error ? <PageFailure error={error} onRetry={() => void refetch()} /> : <QueueSkeleton />;
 
   const { items, stats } = data;
   const withStatus = (...statuses: SubmissionStatus[]) =>

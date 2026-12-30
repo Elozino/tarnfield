@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { TEXT_BUTTON } from './buttons';
 
 /** For what has just arrived. `delay` counts places in a sequence. */
 export const ARRIVES = 'motion-safe:animate-rise';
@@ -45,13 +46,27 @@ export const Sheet = ({
   </section>
 );
 
-export const Loading = () => <p className="p-8 text-soft">Loading…</p>;
-
 /** Something needs attention: an error, or a rule that stops what was asked for. */
 export const Notice = ({ children }: { children: ReactNode }) => (
   <p className="rounded-card bg-refer-tint px-3 py-2.5 text-refer" role="alert">
     {children}
   </p>
 );
-export const Problem = ({ error }: { error: Error | null | undefined }) =>
-  error ? <Notice>{error.message}</Notice> : null;
+export const Problem = ({
+  error,
+  onRetry,
+}: {
+  error: Error | null | undefined;
+  /** For something that did not load, where nothing else on the page would ask again. */
+  onRetry?: () => unknown;
+}) =>
+  error ? (
+    <Notice>
+      {error.message}{' '}
+      {onRetry && (
+        <button type="button" className={TEXT_BUTTON} onClick={() => void onRetry()}>
+          Try again
+        </button>
+      )}
+    </Notice>
+  ) : null;

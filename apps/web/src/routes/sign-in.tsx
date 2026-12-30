@@ -6,6 +6,7 @@ import { ArrivingWords } from '@/components/arriving-words';
 import { PRIMARY_BUTTON, TEXT_LINK } from '@/components/buttons';
 import { RADIO, TextField } from '@/components/form';
 import { ARRIVES, delay, Problem, SHEET } from '@/components/frame';
+import { PeopleSkeleton } from '@/components/loading';
 import { api } from '@/lib/api';
 import { peopleQuery, useAction } from '@/lib/queries';
 
@@ -42,6 +43,7 @@ export function SignInPage() {
       >
         <fieldset className="mb-4">
           <legend className="mb-2">Sign in as</legend>
+          {people.isPending && <PeopleSkeleton />}
           <div className="divide-y divide-rule">
             {people.data?.map(({ id, name, role }) => (
               <label key={id} className="flex cursor-pointer items-center gap-3 py-2">
@@ -60,7 +62,7 @@ export function SignInPage() {
             ))}
           </div>
         </fieldset>
-        <Problem error={people.error} />
+        {!people.data && <Problem error={people.error} onRetry={people.refetch} />}
         <TextField
           label="Password"
           type="password"
