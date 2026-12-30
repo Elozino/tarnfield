@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "test": "pnpm --filter @tarnfield/shared build && pnpm -r run test",
     "test:e2e": "pnpm --filter @tarnfield/shared build && pnpm --filter @tarnfield/api test:e2e",
+    "test:screens": "pnpm build && pnpm --filter @tarnfield/web test:screens",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "eval": "pnpm --filter @tarnfield/shared build && pnpm --filter @tarnfield/api eval",
     "infra:up": "docker compose up -d --wait",

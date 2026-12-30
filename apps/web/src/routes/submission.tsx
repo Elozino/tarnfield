@@ -14,46 +14,35 @@ import { PRIMARY_BUTTON } from '@/components/buttons';
 import { PageFailure } from '@/components/failure';
 import { ARRIVES, BULLETS, Problem, Sheet, SHEET } from '@/components/frame';
 import { StatusText } from '@/components/labels';
-import { Lines, SubmissionSkeleton } from '@/components/loading';
+import { SubmissionSkeleton } from '@/components/loading';
 import { Advice, Checks } from '@/components/submission/advice';
 import { BrokerEmails } from '@/components/submission/broker-emails';
 import { Decision } from '@/components/submission/decision';
 import { Details } from '@/components/submission/details';
 import { Documents } from '@/components/submission/documents';
 import { History } from '@/components/submission/history';
+import { Progress } from '@/components/submission/progress';
 import type { Passage, Source } from '@/components/submission/source';
 import { api } from '@/lib/api';
 import { usd, when } from '@/lib/format';
 import { submissionQuery, useAction } from '@/lib/queries';
 
-const Heading = ({ submission: s }: { submission: SubmissionDetail }) => (
+const Heading = ({ submission }: { submission: SubmissionDetail }) => (
   <header className="mb-6">
-    <h1>{s.insuredName}</h1>
+    <h1>{submission.insuredName}</h1>
     <p className="mb-1 text-soft">
-      {s.ref} from {s.brokerName}, received {when(s.receivedAt)}
+      {submission.ref} from {submission.brokerName}, received {when(submission.receivedAt)}
     </p>
+    <p className="mb-1 text-soft wrap-anywhere">{submission.brokerEmail}</p>
     <StatusText
-      status={s.status}
+      status={submission.status}
       after={
-        s.status === SubmissionStatus.in_approval
-          ? ` with the ${ROLE_LABEL[s.assignedRole]}`
+        submission.status === SubmissionStatus.in_approval
+          ? ` with the ${ROLE_LABEL[submission.assignedRole]}`
           : undefined
       }
     />
   </header>
-);
-
-const Working = () => (
-  <output className={`${SHEET} block`}>
-    <h2>
-      <StatusText status={SubmissionStatus.preparing} />
-    </h2>
-    <p className="mb-6">
-      The agents read each document, check it against the appetite guide and prepare a
-      recommendation. This page updates by itself.
-    </p>
-    <Lines />
-  </output>
 );
 
 function Failed({ submission, canWork }: { submission: SubmissionDetail; canWork: boolean }) {
@@ -130,7 +119,7 @@ export function SubmissionPage({ person }: { person: Person }) {
       <div className="w-full max-w-200 justify-self-end px-4 pt-10 pb-16 sm:px-8">
         <Heading submission={submission} />
         <Problem error={error} />
-        {isPreparing && <Working />}
+        {isPreparing && <Progress step={submission.step} />}
         {status === SubmissionStatus.failed && <Failed submission={submission} canWork={canWork} />}
         {isClosed(status) && <Outcome submission={submission} />}
         {preparation && isJudged && <Advice preparation={preparation} onShow={showSource} />}

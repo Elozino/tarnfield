@@ -9,11 +9,12 @@ import {
   type MessageStatus,
   type PreparedFacts,
   type Reason,
+  PreparationStep,
   Role,
   type Rules,
   SubmissionStatus,
 } from '@tarnfield/shared';
-import { JobKind, JobStatus } from '../submissions/job-queue.types.js';
+import { JobStatus } from '../submissions/job-queue.types.js';
 import {
   boolean,
   doublePrecision,
@@ -51,6 +52,7 @@ export const submissions = pgTable(
     status: text('status').$type<SubmissionStatus>().notNull().default(SubmissionStatus.preparing),
     /** Who has the file now. Only a person's referral moves it up. */
     assignedRole: text('assigned_role').$type<DecidingRole>().notNull().default(Role.underwriter),
+    step: text('step').$type<PreparationStep>().notNull().default(PreparationStep.read),
     headline: text('headline').notNull().default(''),
     failure: text('failure'),
     sampleId: text('sample_id'),
@@ -90,6 +92,8 @@ export const agentRuns = pgTable(
     agent: text('agent').notNull(),
     model: text('model').notNull(),
     promptVersion: text('prompt_version').notNull(),
+    /** The same for the same question, so its answer can be used again. */
+    requestHash: text('request_hash'),
     documentIds: jsonb('document_ids').$type<string[]>().notNull(),
     output: jsonb('output'),
     steps: jsonb('steps').$type<unknown[]>().notNull().default([]),
@@ -227,7 +231,6 @@ export const jobs = pgTable(
   {
     id: id(),
     submissionId: submissionId(),
-    kind: text('kind').$type<JobKind>().notNull(),
     status: text('status').$type<JobStatus>().notNull().default(JobStatus.queued),
     attempts: integer('attempts').notNull().default(0),
     runAfter: at('run_after').notNull().defaultNow(),

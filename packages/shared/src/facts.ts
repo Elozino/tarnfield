@@ -10,37 +10,40 @@ import {
   type ScalarField,
 } from './schemas/facts.js';
 
-export const scalarPath = (f: ScalarField) => f as string;
-export const locationPath = (name: string, f: LocationField) => `location:${name}:${f}`;
+export const scalarPath = (field: ScalarField): string => field;
+export const locationPath = (name: string, field: LocationField) => `location:${name}:${field}`;
 
-export function allFacts(p: PreparedFacts): Fact[] {
+export function allFacts(facts: PreparedFacts): Fact[] {
   return [
-    ...Object.values(p.scalars),
-    ...p.locations.flatMap((l) => Object.values(l.facts)),
-  ].filter((f): f is Fact => f !== undefined);
+    ...Object.values(facts.scalars),
+    ...facts.locations.flatMap((location) => Object.values(location.facts)),
+  ].filter((fact): fact is Fact => fact !== undefined);
 }
 
 export const numberOf = (fact: Fact | undefined): number | null => {
   if (!fact) return null;
-  const n = Number(fact.value);
-  return Number.isFinite(n) ? n : null;
+  const value = Number(fact.value);
+  return Number.isFinite(value) ? value : null;
 };
 
 /** What a broker still has to send. Used for the completeness check and the public checklist. */
-export function findGaps(p: PreparedFacts): Gap[] {
-  const gaps: Gap[] = REQUIRED_SCALARS.filter((f) => !p.scalars[f]).map((f) => ({
-    path: scalarPath(f),
-    label: FIELD_LABEL[f],
+export function findGaps(facts: PreparedFacts): Gap[] {
+  const gaps: Gap[] = REQUIRED_SCALARS.filter((field) => !facts.scalars[field]).map((field) => ({
+    path: scalarPath(field),
+    label: FIELD_LABEL[field],
   }));
-  if (p.locations.length === 0)
+  if (facts.locations.length === 0)
     gaps.push({ path: 'locations', label: 'A schedule of locations and values' });
-  for (const l of p.locations) {
-    for (const f of REQUIRED_LOCATION) {
-      if (!l.facts[f])
-        gaps.push({ path: locationPath(l.name, f), label: `${FIELD_LABEL[f]} for ${l.name}` });
+  for (const location of facts.locations) {
+    for (const field of REQUIRED_LOCATION) {
+      if (!location.facts[field])
+        gaps.push({
+          path: locationPath(location.name, field),
+          label: `${FIELD_LABEL[field]} for ${location.name}`,
+        });
     }
   }
-  if (p.lossHistory === LossHistory.not_provided) {
+  if (facts.lossHistory === LossHistory.not_provided) {
     gaps.push({
       path: 'lossHistory',
       label: 'Claims history for the last five years, or confirmation of none',

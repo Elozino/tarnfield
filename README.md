@@ -61,6 +61,7 @@ An underwriter decides, or refers it up ──▶ policy system, broker told, re
 - **Values are proven.** A value whose quote is not in the document, or whose number is not in the quote, stops the file until a person checks it.
 - **Broker documents are treated as untrusted.** A sample contains hidden instructions for the AI. Even if an agent were fooled, it still could not decide anything.
 - **Records are add-only.** The database refuses edits and deletions, and each entry is sealed to the one before it, so tampering shows. This does not stop someone with full database control from rebuilding the whole chain. For that, a copy of the latest seal should be kept somewhere else.
+- **Nothing is sent late or lost quietly.** A decision made offline is refused at once, never held and sent later. If the connection drops while saving, the page shows what was really saved.
 - **Decisions apply to what was on screen.** If the file changed while someone was reading it, they have to look again.
 
 ## Run it
@@ -80,6 +81,7 @@ Sign in as any of the seven demo people with `DEMO_PASSWORD`. Set `AGENT_MODE=sc
 ```bash
 pnpm check      # format, lint, types and unit tests, the same as CI
 pnpm test:e2e   # the whole flow against a real Postgres
+pnpm test:screens  # the pages in a real browser, on a good and a bad connection
 pnpm eval       # the real agents on all eight samples; needs a key and costs a little
 ```
 
@@ -95,7 +97,7 @@ packages/shared        what both sides agree on, with no AI and no database
   src/grounding.ts     proving a value against its document
 apps/api/src           one folder per feature
   agents               the four agents and their prompts
-  submissions          pipeline, worker, decisions
+  submissions          the pipeline step by step, the worker, decisions
   audit, records       the sealed record
   rules, auth, ai, database, samples
 apps/web/src           routes, components, lib
@@ -171,6 +173,12 @@ A quote also needs at least a manager, at any premium, if a referral rule fires:
 - **Email to brokers:** saved and shown, not sent.
 - **Policy system:** a table that receives a record when a person quotes or declines.
 - **Sign-in:** seven demo people share one password. Tarnfield would use its own staff sign-in.
+
+## Limits
+
+- **One server.** The count of wrong passwords is kept in that server's memory, and the worker looks for new jobs only on the server that received them. Several servers would need both in the database.
+- **The daily limit is approximate.** Agents working at the same moment can go over it by a few runs.
+- **An agent's answer is reused** when the same question comes up again for the same submission, so trying again after a failure does not pay for work already done.
 
 ## Not finished
 

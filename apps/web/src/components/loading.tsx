@@ -19,17 +19,20 @@ const Bar = ({ className }: { className: string }) => (
 const times = (count: number, draw: (place: number) => ReactNode) =>
   Array.from({ length: count }, (_, place) => draw(place));
 
-/** Says so when loading takes long enough to look stuck. */
-function SlowNote() {
-  const [isSlow, setSlow] = useState(false);
+/** Appears once something has taken long enough to look stuck. */
+export function After({ ms, children }: { ms: number; children: ReactNode }) {
+  const [isTime, setIsTime] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    const timer = setTimeout(() => setIsTime(true), ms);
     return () => clearTimeout(timer);
-  }, []);
-  return isSlow ? (
-    <p className="mt-4 text-soft">Still loading. Your connection may be slow.</p>
-  ) : null;
+  }, [ms]);
+  return isTime ? children : null;
 }
+const SlowNote = () => (
+  <After ms={SLOW_AFTER_MS}>
+    <p className="mt-4 text-soft">Still loading. Your connection may be slow.</p>
+  </After>
+);
 
 const Region = ({ className = '', children }: { className?: string; children: ReactNode }) => (
   <output aria-busy="true" className={`block ${className}`}>
@@ -40,7 +43,7 @@ const Region = ({ className = '', children }: { className?: string; children: Re
 
 const PAGE = 'mx-auto max-w-280 px-4 pt-10 pb-20 sm:px-6';
 
-export const Lines = ({ count = 3 }: { count?: number }) => (
+const Lines = ({ count = 3 }: { count?: number }) => (
   <span className="block space-y-3">
     {times(count, (i) => (
       <Bar key={i} className={`h-4 ${i === count - 1 ? 'w-3/5' : 'w-full'}`} />

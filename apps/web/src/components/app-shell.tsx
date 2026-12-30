@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { canWorkFiles, type Person, ROLE_LABEL, type Session } from '@tarnfield/shared';
-import type { ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { type ReactNode, useLayoutEffect } from 'react';
+import { NavigationType, NavLink, useLocation, useNavigationType } from 'react-router';
 import { api } from '@/lib/api';
 import { TEXT_BUTTON } from './buttons';
 import { Problem } from './frame';
@@ -14,12 +14,22 @@ const Banner = ({ children }: { children: ReactNode }) => (
   <p className="mb-0 max-w-none bg-tint px-4 py-2.5 text-refer sm:px-8">{children}</p>
 );
 
+/** A new page opens at its top. Going back returns to where the reader was. */
+function useStartAtTop() {
+  const { pathname } = useLocation();
+  const isGoingBack = useNavigationType() === NavigationType.Pop;
+  useLayoutEffect(() => {
+    if (!isGoingBack) window.scrollTo(0, 0);
+  }, [pathname, isGoingBack]);
+}
+
 export function AppShell({
   person,
   scripted,
   aiReady,
   children,
 }: Session & { person: Person; children: ReactNode }) {
+  useStartAtTop();
   const signOut = useMutation({
     mutationFn: () => api.delete('session'),
     // A full reload, so nothing the last person saw stays in memory.

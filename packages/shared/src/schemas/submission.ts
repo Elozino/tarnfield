@@ -17,6 +17,28 @@ export const SubmissionStatusSchema = z.enum([
 export const SubmissionStatus = SubmissionStatusSchema.enum;
 export type SubmissionStatus = z.infer<typeof SubmissionStatusSchema>;
 
+/** Where the agents are with a submission that is being prepared. */
+export const PreparationStep = {
+  read: 'read',
+  ask: 'ask',
+  check: 'check',
+  advise: 'advise',
+} as const;
+export type PreparationStep = (typeof PreparationStep)[keyof typeof PreparationStep];
+
+export const STEP_LABEL: Record<PreparationStep, string> = {
+  read: 'Reading agent reads the documents',
+  ask: 'Broker agent asks for the missing details',
+  check: 'Checking agent looks for problems',
+  advise: 'Recommendation agent writes its advice',
+};
+
+/** The steps a file goes through, as far as we can tell: a missing detail ends it early. */
+export const stepsThrough = (step: PreparationStep): PreparationStep[] =>
+  step === PreparationStep.ask
+    ? [PreparationStep.read, PreparationStep.ask]
+    : [PreparationStep.read, PreparationStep.check, PreparationStep.advise];
+
 const OPEN_FOR_DECISION: readonly SubmissionStatus[] = ['ready', 'in_approval'];
 export const isOpenForDecision = (status: SubmissionStatus) => OPEN_FOR_DECISION.includes(status);
 const CLOSED: readonly SubmissionStatus[] = ['quoted', 'declined'];
@@ -168,6 +190,8 @@ export interface QueueItem {
   headline: string;
 }
 export interface SubmissionDetail extends QueueItem {
+  /** Only means something while the submission is being prepared. */
+  step: PreparationStep;
   brokerEmail: string;
   preparation: Preparation | null;
   documents: DocumentView[];

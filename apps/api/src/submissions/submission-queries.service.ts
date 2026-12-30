@@ -22,9 +22,9 @@ import {
 } from '../database/schema.js';
 import { SAMPLES } from '../samples/samples.js';
 
-const iso = <T extends { createdAt: Date }>(r: T) => ({
-  ...r,
-  createdAt: r.createdAt.toISOString(),
+const iso = <T extends { createdAt: Date }>(row: T) => ({
+  ...row,
+  createdAt: row.createdAt.toISOString(),
 });
 
 /** Everything the screens and the record read. Nothing here changes anything. */
@@ -34,32 +34,34 @@ export class SubmissionQueriesService {
 
   private async items(rows: (typeof submissions.$inferSelect)[]): Promise<QueueItem[]> {
     if (!rows.length) return [];
-    const preps = await this.db
+    const latest = await this.db
       .selectDistinctOn([preparations.submissionId])
       .from(preparations)
       .where(
         inArray(
           preparations.submissionId,
-          rows.map((r) => r.id),
+          rows.map(({ id }) => id),
         ),
       )
       .orderBy(preparations.submissionId, desc(preparations.version));
-    const bySubmission = new Map(preps.map((p) => [p.submissionId, p]));
-    return rows.map((s) => {
-      const p = bySubmission.get(s.id);
+    const bySubmission = new Map(
+      latest.map((preparation) => [preparation.submissionId, preparation]),
+    );
+    return rows.map((submission) => {
+      const preparation = bySubmission.get(submission.id);
       return {
-        id: s.id,
-        ref: `TCI-${s.number}`,
-        insuredName: s.insuredName,
-        brokerName: s.brokerName,
-        subject: s.subject,
-        status: s.status,
-        receivedAt: s.receivedAt.toISOString(),
-        assignedRole: s.assignedRole,
-        headline: s.headline,
-        recommendation: p?.recommendation ?? null,
-        indicativePremium: p?.indicativePremium ?? null,
-        requiredRole: p?.requiredRole ?? null,
+        id: submission.id,
+        ref: `TCI-${submission.number}`,
+        insuredName: submission.insuredName,
+        brokerName: submission.brokerName,
+        subject: submission.subject,
+        status: submission.status,
+        receivedAt: submission.receivedAt.toISOString(),
+        assignedRole: submission.assignedRole,
+        headline: submission.headline,
+        recommendation: preparation?.recommendation ?? null,
+        indicativePremium: preparation?.indicativePremium ?? null,
+        requiredRole: preparation?.requiredRole ?? null,
       };
     });
   }
@@ -90,23 +92,23 @@ export class SubmissionQueriesService {
       .from(submissions);
     const [agreement] = await this.db
       .select({
-        n: count(),
+        decisions: count(),
         agreed: sql<number>`count(*) filter (where ${decisions.agreed})`.mapWith(Number),
       })
       .from(decisions);
     return {
       items: await this.items(rows),
-      stats: { ...stats!, decisions: agreement!.n, agreed: agreement!.agreed },
+      stats: { ...stats!, ...agreement! },
     };
   }
 
-  async search(q: string) {
-    const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+  async search(text: string) {
+    const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
     const rows = await this.db
       .select()
       .from(submissions)
       .where(
-        q
+        text
           ? or(
               ilike(submissions.insuredName, like),
               ilike(submissions.brokerName, like),
@@ -120,9 +122,9 @@ export class SubmissionQueriesService {
   }
 
   async detail(id: string): Promise<SubmissionDetail> {
-    const [s] = await this.db.select().from(submissions).where(eq(submissions.id, id));
-    if (!s) throw new NotFoundException('There is no such submission.');
-    const [item] = await this.items([s]);
+    const [submission] = await this.db.select().from(submissions).where(eq(submissions.id, id));
+    if (!submission) throw new NotFoundException('There is no such submission.');
+    const [item] = await this.items([submission]);
     const [prep] = await this.db
       .select()
       .from(preparations)
@@ -140,7 +142,7 @@ export class SubmissionQueriesService {
       .where(eq(messages.submissionId, id))
       .orderBy(asc(messages.createdAt));
     const made = await this.db
-      .select({ d: decisions, name: people.name, version: preparations.version })
+      .select({ decision: decisions, name: people.name, version: preparations.version })
       .from(decisions)
       .innerJoin(people, eq(people.id, decisions.userId))
       .innerJoin(preparations, eq(preparations.id, decisions.preparationId))
@@ -157,29 +159,30 @@ export class SubmissionQueriesService {
       .where(eq(policyRecords.submissionId, id));
     return {
       ...item!,
-      brokerEmail: s.brokerEmail,
-      failure: s.failure,
+      brokerEmail: submission.brokerEmail,
+      step: submission.step,
+      failure: submission.failure,
       preparation: prep ? iso(prep) : null,
       documents: docs.map(iso),
       messages: mail.map(iso),
-      decisions: made.map(({ d, name, version }) => ({
-        ...iso(d),
+      decisions: made.map(({ decision, name, version }) => ({
+        ...iso(decision),
         userName: name,
         preparationVersion: version,
       })),
-      events: events.map((e) => ({
-        seq: e.seq,
-        at: e.at.toISOString(),
-        actor: e.actor,
-        actorType: e.actorType,
-        action: e.action,
-        detail: e.detail,
+      events: events.map(({ seq, at, actor, actorType, action, detail }) => ({
+        seq,
+        at: at.toISOString(),
+        actor,
+        actorType,
+        action,
+        detail,
       })),
       policyRecord: policy?.payload ?? null,
       sampleReply:
-        s.status === SubmissionStatus.needs_info &&
-        !docs.some((d) => d.kind === DocumentKind.reply) &&
-        !!SAMPLES.find((x) => x.id === s.sampleId)?.reply,
+        submission.status === SubmissionStatus.needs_info &&
+        !docs.some(({ kind }) => kind === DocumentKind.reply) &&
+        !!SAMPLES.find(({ id: sampleId }) => sampleId === submission.sampleId)?.reply,
     };
   }
 

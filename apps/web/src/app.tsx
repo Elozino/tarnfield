@@ -48,7 +48,7 @@ function Pages() {
     return error ? <PageFailure error={error} onRetry={() => void refetch()} /> : <AppSkeleton />;
   return (
     <Routes>
-      <Route path="/checklist" element={<ChecklistPage />} />
+      <Route path="/checklist" element={<ChecklistPage person={session.person} />} />
       <Route path="*" element={<SignedIn session={session} />} />
     </Routes>
   );

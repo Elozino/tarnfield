@@ -33,8 +33,8 @@ export interface Correction {
   createdAt: string;
 }
 
-export const normalise = (s: string) =>
-  s
+export const normalise = (text: string) =>
+  text
     .toLowerCase()
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201c\u201d]/g, '"')
@@ -43,8 +43,8 @@ export const normalise = (s: string) =>
     .trim();
 
 export function quoteIsIn(quote: string, content: string): boolean {
-  const q = normalise(quote);
-  return q.length > 0 && normalise(content).includes(q);
+  const wanted = normalise(quote);
+  return wanted.length > 0 && normalise(content).includes(wanted);
 }
 
 const SCALE: Record<string, number> = {
@@ -59,41 +59,47 @@ const SCALE: Record<string, number> = {
 
 /** Every number written in a piece of text, with "$7.2m" read as 7200000. */
 export function numbersIn(text: string): number[] {
-  const out: number[] = [];
-  for (const m of text.matchAll(
+  const numbers: number[] = [];
+  for (const [, digits, unit] of text.matchAll(
     /(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(thousand|million|billion|mm|[kmb])?\b/gi,
   )) {
-    out.push(
+    numbers.push(
       Math.round(
-        Number(m[1]!.replaceAll(',', '')) * (SCALE[m[2]?.toLowerCase() ?? ''] ?? 1) * 100,
+        Number(digits!.replaceAll(',', '')) * (SCALE[unit?.toLowerCase() ?? ''] ?? 1) * 100,
       ) / 100,
     );
   }
-  return out;
+  return numbers;
 }
 
 /** Turns a value into the form we store, or null when it is not a usable value for the field. */
 export function cleanValue(field: Field, value: string): string | null {
-  const v = value.trim();
-  if (!v) return null;
-  if (NUMBER_FIELDS.includes(field)) {
-    const n = numbersIn(v)[0];
-    if (n === undefined || n < 0) return null;
-    if (MONEY_FIELDS.includes(field) && n === 0) return null;
-    if (field === LocationField.yearBuilt && (n < 1600 || n > 2200 || !Number.isInteger(n)))
-      return null;
-    return String(n);
-  }
-  if (field === ScalarField.effectiveDate) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
-    if (!m) return null;
-    const d = new Date(`${v}T00:00:00Z`);
-    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v) ? v : null;
-  }
+  const text = value.trim();
+  if (!text) return null;
+  if (NUMBER_FIELDS.includes(field)) return cleanNumber(field, text);
+  if (field === ScalarField.effectiveDate) return isRealDate(text) ? text : null;
   if (field === ScalarField.financialTrend) {
-    return FinancialTrendSchema.safeParse(v.toLowerCase()).data ?? null;
+    return FinancialTrendSchema.safeParse(text.toLowerCase()).data ?? null;
   }
-  return v;
+  return text;
+}
+
+function cleanNumber(field: Field, text: string): string | null {
+  const [number] = numbersIn(text);
+  if (number === undefined) return null;
+  if (MONEY_FIELDS.includes(field) && number === 0) return null;
+  if (field === LocationField.yearBuilt) {
+    const isYear = Number.isInteger(number) && number >= 1600 && number <= 2200;
+    if (!isYear) return null;
+  }
+  return String(number);
+}
+
+/** Written as YYYY-MM-DD, and in the calendar: February 30 is not. */
+function isRealDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
 }
 
 export function assembleFacts(
@@ -103,9 +109,9 @@ export function assembleFacts(
 ): PreparedFacts {
   const byId = new Map(documents.map((d) => [d.id, d]));
   const latest = new Map<string, Correction>();
-  for (const c of corrections) {
-    const seen = latest.get(c.path);
-    if (!seen || seen.createdAt <= c.createdAt) latest.set(c.path, c);
+  for (const correction of corrections) {
+    const seen = latest.get(correction.path);
+    if (!seen || seen.createdAt <= correction.createdAt) latest.set(correction.path, correction);
   }
 
   const build = (

@@ -38,8 +38,10 @@ export const Sheet = ({
   children: ReactNode;
 }) => (
   <section className={SHEET}>
-    <div className="flex flex-wrap items-start justify-between gap-x-4">
-      <h2>{title}</h2>
+    <div
+      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-3 ${aside ? 'mb-5' : 'mb-3'}`}
+    >
+      <h2 className="mb-0">{title}</h2>
       {aside}
     </div>
     {children}

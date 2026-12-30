@@ -11,6 +11,8 @@ import {
 
 const StopReason = { maxTokens: 'max_tokens', refusal: 'refusal' } as const;
 const BlockType = { text: 'text', toolUse: 'tool_use' } as const;
+/** A timeout, a clash and too many requests: worth another try. */
+const PASSING = [408, 409, 429];
 const MAX_TURNS = 8;
 const FINISH = 'finish';
 
@@ -36,10 +38,10 @@ export class ClaudeProvider implements ModelProvider {
       if (error instanceof APIConnectionError)
         throw new ModelError('Claude could not be reached.', true);
       if (error instanceof APIError) {
-        const s = error.status ?? 0;
+        const status = error.status ?? 0;
         throw new ModelError(
-          `Claude returned an error (${s}).`,
-          s === 408 || s === 409 || s === 429 || s >= 500,
+          `Claude returned an error (${status}).`,
+          PASSING.includes(status) || status >= 500,
         );
       }
       throw error;

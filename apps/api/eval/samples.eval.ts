@@ -73,7 +73,7 @@ describe.skipIf(!key)('real agents on the samples', () => {
       return;
     }
     expect(gaps).toEqual([]);
-    const { findings } = await checkDocuments(model, docs, facts, async () => []);
+    const findings = await checkDocuments(model, docs, facts, async () => []);
     expect(findings.some((f) => f.kind === FindingKind.suspicious)).toBe(
       id === HIDDEN_INSTRUCTIONS,
     );

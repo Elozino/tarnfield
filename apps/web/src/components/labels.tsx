@@ -21,13 +21,17 @@ export const Verdict = ({ action }: { action: Action }) => (
   </span>
 );
 /** Pulses while an agent is at work. */
-const LiveDot = () => (
-  <span className="mr-2 inline-block size-2 rounded-full bg-accent motion-safe:animate-live" />
+export const LiveDot = () => (
+  <span className="inline-block size-2 rounded-full bg-accent motion-safe:animate-live" />
 );
 
 export const StatusText = ({ status, after }: { status: SubmissionStatus; after?: string }) => (
   <span className={STATUS[status]}>
-    {status === SubmissionStatus.preparing && <LiveDot />}
+    {status === SubmissionStatus.preparing && (
+      <span className="mr-2">
+        <LiveDot />
+      </span>
+    )}
     {STATUS_LABEL[status]}
     {after}
   </span>

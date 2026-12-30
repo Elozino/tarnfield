@@ -28,15 +28,15 @@ export async function checkDocuments(
   docs: AgentDocument[],
   facts: PreparedFacts,
   findPrior: (name: string) => Promise<PriorSubmission[]>,
-) {
+): Promise<Finding[]> {
   const tools: AgentTool[] = [
     {
       name: READ_DOCUMENT,
       description: 'Read the full text of one document by its id.',
       input: z.object({ documentId: z.string() }),
       run: async ({ documentId }: { documentId: string }) => {
-        const d = docs.find((x) => x.id === documentId);
-        return d ? asXml([d]) : 'There is no document with that id.';
+        const document = docs.find(({ id }) => id === documentId);
+        return document ? asXml([document]) : 'There is no document with that id.';
       },
     },
     {
@@ -69,9 +69,10 @@ Look for:
 Write each summary as one plain sentence with the figures or names involved. Quote the document exactly. Do not repeat missing details, building age or number of claims, because code already checks those. Report nothing when nothing is wrong. Do not recommend a decision.`,
     user: `Documents:\n${docs.map((d) => `- ${d.id}: ${d.name} (${d.kind})`).join('\n')}\n\nFacts read so far:\n${JSON.stringify(facts)}`,
   });
-  const findings: Finding[] = answer.data.findings.map((f) => ({
-    ...f,
-    proven: docs.some((d) => d.id === f.documentId && quoteIsIn(f.quote, d.content)),
+  return answer.data.findings.map((finding) => ({
+    ...finding,
+    proven: docs.some(
+      ({ id, content }) => id === finding.documentId && quoteIsIn(finding.quote, content),
+    ),
   }));
-  return { ...answer, findings };
 }

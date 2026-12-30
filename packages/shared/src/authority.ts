@@ -57,10 +57,10 @@ export function indicativePremium(
   input: { classId: BusinessClass; insuredValue: number; revenue: number },
   rules: Rules,
 ): number {
-  const c = rules.classes.find((x) => x.id === input.classId);
-  if (!c) throw new Error(`No rates for ${input.classId}`);
+  const rates = rules.classes.find(({ id }) => id === input.classId);
+  if (!rates) throw new Error(`No rates for ${input.classId}`);
   const raw =
-    (input.insuredValue / 100) * c.propertyRatePer100 +
-    (input.revenue / 1000) * c.liabilityRatePer1000;
+    (input.insuredValue / 100) * rates.propertyRatePer100 +
+    (input.revenue / 1000) * rates.liabilityRatePer1000;
   return Math.round(raw / 100) * 100;
 }

@@ -10,7 +10,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { ModelError } from '../ai/model-provider.js';
 import type { Env } from '../config/env.js';
 import { isBusy, stayBusy } from './job-queue.js';
-import { type JobKind, JobStatus } from './job-queue.types.js';
+import { JobStatus } from './job-queue.types.js';
 import { type Database, InjectDb } from '../database/database.module.js';
 import { jobs, submissions } from '../database/schema.js';
 import { recordEvent } from '../audit/audit-log.js';
@@ -67,7 +67,6 @@ export class SubmissionsWorker implements OnApplicationBootstrap, OnApplicationS
     const [job] = await this.db.execute<{
       id: string;
       submission_id: string;
-      kind: JobKind;
       attempts: number;
     }>(sql`
       update jobs set status = 'running', attempts = attempts + 1, locked_until = now() + ${`${LOCK_MINUTES} minutes`}::interval
@@ -76,21 +75,24 @@ export class SubmissionsWorker implements OnApplicationBootstrap, OnApplicationS
         where ((j.status = 'queued' and j.run_after <= now()) or (j.status = 'running' and j.locked_until < now()))
           and not exists (select 1 from jobs r where r.submission_id = j.submission_id and r.id <> j.id and r.status = 'running' and r.locked_until >= now())
         order by j.run_after, j.created_at limit 1 for update of j, s skip locked)
-      returning id, submission_id, kind, attempts`);
+      returning id, submission_id, attempts`);
     if (!job) return false;
     try {
-      await this.pipeline.run(job.submission_id, job.kind);
+      await this.pipeline.run(job.submission_id);
       await this.db
         .update(jobs)
         .set({ status: JobStatus.done, lockedUntil: null })
         .where(eq(jobs.id, job.id));
     } catch (error) {
-      await this.failed(job, error as Error);
+      await this.failed(job, error);
     }
     return true;
   }
 
-  private async failed(job: { id: string; submission_id: string; attempts: number }, error: Error) {
+  private async failed(
+    job: { id: string; submission_id: string; attempts: number },
+    error: unknown,
+  ) {
     const known = error instanceof ModelError;
     if (!known) this.logger.error(error);
     const lastError = known

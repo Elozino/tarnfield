@@ -17,7 +17,9 @@ import {
   LocationFieldSchema,
   MessageStatus,
   type Person,
+  PreparationStep,
   ScalarFieldSchema,
+  STEP_LABEL,
   SubmissionStatus,
 } from '@tarnfield/shared';
 import { eq } from 'drizzle-orm';
@@ -26,7 +28,6 @@ import { corrections, documents, messages, submissions } from '../database/schem
 import { recordEvent } from '../audit/audit-log.js';
 import { type Sample, SAMPLES } from '../samples/samples.js';
 import { enqueue } from './job-queue.js';
-import { JobKind } from './job-queue.types.js';
 
 export interface IncomingFile {
   kind: DocumentKind;
@@ -49,7 +50,7 @@ export class SubmissionsService {
 
   async receive(input: Incoming, actor: string): Promise<string> {
     return this.db.transaction(async (tx) => {
-      const [s] = await tx
+      const [submission] = await tx
         .insert(submissions)
         .values({
           brokerName: input.brokerName,
@@ -57,23 +58,29 @@ export class SubmissionsService {
           subject: input.subject,
           insuredName: input.subject,
           sampleId: input.sampleId ?? null,
-          headline: 'The agents are reading it',
+          headline: STEP_LABEL.read,
         })
         .returning();
-      await this.addDocuments(tx, s!.id, DocumentKind.email, 'Email from the broker', input);
+      await this.addDocuments(
+        tx,
+        submission!.id,
+        DocumentKind.email,
+        'Email from the broker',
+        input,
+      );
       await recordEvent(tx, {
-        submissionId: s!.id,
+        submissionId: submission!.id,
         actorType: ActorType.system,
         actor,
         action: 'Submission received',
         detail: {
           from: input.brokerEmail,
           subject: input.subject,
-          files: input.files.map((f) => f.name),
+          files: input.files.map((file) => file.name),
         },
       });
-      await enqueue(tx, s!.id, JobKind.read);
-      return s!.id;
+      await enqueue(tx, submission!.id);
+      return submission!.id;
     });
   }
 
@@ -90,12 +97,12 @@ export class SubmissionsService {
   ) {
     const start = Date.now();
     await tx.insert(documents).values(
-      [{ kind, name, content: input.body }, ...input.files].map((f, i) => ({
+      [{ kind, name, content: input.body }, ...input.files].map((file, i) => ({
         submissionId,
-        kind: f.kind,
-        name: f.name,
-        content: f.content,
-        sha256: createHash('sha256').update(f.content).digest('hex'),
+        kind: file.kind,
+        name: file.name,
+        content: file.content,
+        sha256: createHash('sha256').update(file.content).digest('hex'),
         createdAt: new Date(start + i),
       })),
     );
@@ -103,9 +110,9 @@ export class SubmissionsService {
 
   async reply(submissionId: string, input: Pick<Incoming, 'body' | 'files'> | null, actor: string) {
     await this.db.transaction(async (tx) => {
-      const s = await this.lock(tx, submissionId);
-      if (isClosed(s.status)) throw new ConflictException('This submission is closed.');
-      const content = input ?? SAMPLES.find((x) => x.id === s.sampleId)?.reply;
+      const submission = await this.lock(tx, submissionId);
+      if (isClosed(submission.status)) throw new ConflictException('This submission is closed.');
+      const content = input ?? SAMPLES.find((sample) => sample.id === submission.sampleId)?.reply;
       if (!content) throw new BadRequestException('There is no sample reply for this submission.');
       await this.addDocuments(
         tx,
@@ -119,9 +126,9 @@ export class SubmissionsService {
         actorType: ActorType.system,
         actor,
         action: 'Broker replied',
-        detail: { files: content.files.map((f) => f.name) },
+        detail: { files: content.files.map((file) => file.name) },
       });
-      await this.prepareAgain(tx, submissionId, JobKind.read);
+      await this.prepareAgain(tx, submissionId);
     });
   }
 
@@ -132,22 +139,22 @@ export class SubmissionsService {
       const known = path.startsWith('location:')
         ? LocationFieldSchema.safeParse(field).success
         : ScalarFieldSchema.safeParse(field).success;
-      const ok = known ? cleanValue(field, value) : null;
-      if (ok === null)
+      const usable = known ? cleanValue(field, value) : null;
+      if (usable === null)
         throw new BadRequestException(
           known
             ? `“${value}” is not a usable value for ${FIELD_LABEL[field].toLowerCase()}.`
             : 'That detail cannot be changed.',
         );
-      return { path, value: ok };
+      return { path, value: usable };
     });
     await this.db.transaction(async (tx) => {
-      const s = await this.lock(tx, submissionId);
-      if (isClosed(s.status) || s.status === SubmissionStatus.preparing)
+      const submission = await this.lock(tx, submissionId);
+      if (isClosed(submission.status) || submission.status === SubmissionStatus.preparing)
         throw new ConflictException('This submission cannot be changed right now.');
       await tx
         .insert(corrections)
-        .values(clean.map((c) => ({ ...c, submissionId, reason, userId: person.id })));
+        .values(clean.map((item) => ({ ...item, submissionId, reason, userId: person.id })));
       await recordEvent(tx, {
         submissionId,
         actorType: ActorType.person,
@@ -155,21 +162,21 @@ export class SubmissionsService {
         action: 'Checked or corrected details',
         detail: { items: clean, reason },
       });
-      await this.prepareAgain(tx, submissionId, JobKind.assess);
+      await this.prepareAgain(tx, submissionId);
     });
   }
 
   /** A person writes to the broker, or sends an agent's held email after reading it. */
   async writeToBroker(person: Person, submissionId: string, email: EmailBrokerInput) {
     await this.db.transaction(async (tx) => {
-      const s = await this.lock(tx, submissionId);
-      if (isClosed(s.status) || s.status === SubmissionStatus.preparing)
+      const submission = await this.lock(tx, submissionId);
+      if (isClosed(submission.status) || submission.status === SubmissionStatus.preparing)
         throw new ConflictException(
           'You cannot write to the broker about this submission right now.',
         );
       await tx.insert(messages).values({
         submissionId,
-        toEmail: s.brokerEmail,
+        toEmail: submission.brokerEmail,
         ...email,
         author: person.name,
         status: MessageStatus.sent,
@@ -179,7 +186,7 @@ export class SubmissionsService {
         .set({
           status: SubmissionStatus.needs_info,
           headline: 'Waiting for the broker to reply',
-          firstResponseAt: s.firstResponseAt ?? new Date(),
+          firstResponseAt: submission.firstResponseAt ?? new Date(),
         })
         .where(eq(submissions.id, submissionId));
       await recordEvent(tx, {
@@ -194,8 +201,8 @@ export class SubmissionsService {
 
   async retry(person: Person, submissionId: string) {
     await this.db.transaction(async (tx) => {
-      const s = await this.lock(tx, submissionId);
-      if (s.status !== SubmissionStatus.failed)
+      const submission = await this.lock(tx, submissionId);
+      if (submission.status !== SubmissionStatus.failed)
         throw new ConflictException('Only a submission that failed can be tried again.');
       await recordEvent(tx, {
         submissionId,
@@ -203,24 +210,29 @@ export class SubmissionsService {
         actor: person.name,
         action: 'Asked the agents to try again',
       });
-      await this.prepareAgain(tx, submissionId, JobKind.read);
+      await this.prepareAgain(tx, submissionId);
     });
   }
 
   private async lock(tx: Transaction, id: string) {
-    const [s] = await tx.select().from(submissions).where(eq(submissions.id, id)).for('update');
-    if (!s) throw new NotFoundException('There is no such submission.');
-    return s;
+    const [submission] = await tx
+      .select()
+      .from(submissions)
+      .where(eq(submissions.id, id))
+      .for('update');
+    if (!submission) throw new NotFoundException('There is no such submission.');
+    return submission;
   }
-  private async prepareAgain(tx: Transaction, submissionId: string, kind: JobKind) {
+  private async prepareAgain(tx: Transaction, submissionId: string) {
     await tx
       .update(submissions)
       .set({
         status: SubmissionStatus.preparing,
-        headline: 'The agents are reading it',
+        step: PreparationStep.read,
+        headline: STEP_LABEL.read,
         failure: null,
       })
       .where(eq(submissions.id, submissionId));
-    await enqueue(tx, submissionId, kind);
+    await enqueue(tx, submissionId);
   }
 }

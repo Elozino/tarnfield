@@ -1,4 +1,10 @@
-import { FIELD_LABEL, REQUIRED_LOCATION, REQUIRED_SCALARS } from '@tarnfield/shared';
+import {
+  canWorkFiles,
+  FIELD_LABEL,
+  type Person,
+  REQUIRED_LOCATION,
+  REQUIRED_SCALARS,
+} from '@tarnfield/shared';
 import { Link } from 'react-router';
 import { TEXT_LINK } from '@/components/buttons';
 import { BULLETS, Page } from '@/components/frame';
@@ -20,25 +26,36 @@ const SECTIONS = [
   },
 ];
 
-export const ChecklistPage = () => (
-  <main>
-    <Page
-      title="What to send with a submission"
-      lead="A submission with all of this goes straight to an underwriter. If something is missing, we email you a list."
-    >
-      {SECTIONS.map(({ title, items }) => (
-        <section key={title} className="mb-6">
-          <h2>{title}</h2>
-          <ul className={BULLETS}>
-            {items.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      <Link to="/" className={TEXT_LINK}>
-        Back to sign in
-      </Link>
-    </Page>
-  </main>
-);
+/** Where the reader came from: the inbox links here, and so does the sign-in page. */
+function wayBack(person: Person | null) {
+  if (!person) return { to: '/', label: 'Back to sign in' };
+  return canWorkFiles(person.role)
+    ? { to: '/inbox', label: 'Back to the inbox' }
+    : { to: '/', label: 'Back to the queue' };
+}
+
+export function ChecklistPage({ person }: { person: Person | null }) {
+  const { to, label } = wayBack(person);
+  return (
+    <main>
+      <Page
+        title="What to send with a submission"
+        lead="A submission with all of this goes straight to an underwriter. If something is missing, we email you a list."
+      >
+        {SECTIONS.map(({ title, items }) => (
+          <section key={title} className="mb-6">
+            <h2>{title}</h2>
+            <ul className={BULLETS}>
+              {items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <Link to={to} className={TEXT_LINK}>
+          {label}
+        </Link>
+      </Page>
+    </main>
+  );
+}

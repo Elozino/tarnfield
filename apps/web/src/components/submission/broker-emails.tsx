@@ -44,8 +44,17 @@ function Compose({
           The Broker agent’s email was held. {held.heldReason} Read it, fix it, then send it.
         </Notice>
       )}
+      <dl className="mb-4">
+        <dt className="font-medium">To</dt>
+        <dd>
+          {submission.brokerEmail} <span className="text-soft">({submission.brokerName})</span>
+        </dd>
+      </dl>
       <TextField label="Subject" value={subject} onChange={setSubject} />
       <TextField label="Message" rows={7} value={body} onChange={setBody} />
+      <p className="text-sm text-soft">
+        In this demo, emails are kept here and do not leave Tarnfield.
+      </p>
       <Problem error={send.error} />
       <div className="flex gap-2">
         <button className={PRIMARY_BUTTON} disabled={send.isPending}>
@@ -114,10 +123,10 @@ export function BrokerEmails({
 }) {
   const { status, messages } = submission;
   const [isWriting, setIsWriting] = useState(false);
-  const sent = messages.filter((m) => m.status === MessageStatus.sent);
+  const sent = messages.filter((message) => message.status === MessageStatus.sent);
   const held =
     status === SubmissionStatus.needs_check
-      ? messages.findLast((m) => m.status === MessageStatus.held)
+      ? messages.findLast((message) => message.status === MessageStatus.held)
       : undefined;
   const canWrite = canWork && !isClosed(status) && status !== SubmissionStatus.preparing;
   const isOpen = canWrite && (isWriting || held !== undefined);
@@ -135,12 +144,12 @@ export function BrokerEmails({
       }
     >
       {sent.length === 0 && !isOpen && <p className="mb-0 text-soft">None sent yet.</p>}
-      {sent.map(({ id, subject, body, author, createdAt }) => (
+      {sent.map(({ id, subject, body, author, toEmail, createdAt }) => (
         <details key={id} className="border-t border-rule py-3">
           <summary className="cursor-pointer">
             {subject}
             <span className="block pl-4 text-sm text-soft">
-              {author}, {when(createdAt)}
+              {author} to {toEmail}, {when(createdAt)}
             </span>
           </summary>
           <p className="mt-3 mb-0 pl-4 whitespace-pre-wrap">{body}</p>

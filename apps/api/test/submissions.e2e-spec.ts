@@ -32,9 +32,12 @@ class TestModel implements ModelProvider {
   readonly name = 'test';
   private readonly inner = new ScriptedProvider();
   override: Record<string, (answer: any) => any> = {};
+  /** Runs while an agent is at work. */
+  before: Record<string, () => Promise<void>> = {};
   calls: string[] = [];
   async ask<T>(request: ModelRequest<T>): Promise<ModelAnswer<T>> {
     this.calls.push(request.agent);
+    await this.before[request.agent]?.();
     const answer = await this.inner.ask(request);
     const change = this.override[request.agent];
     return change ? { ...answer, data: change(structuredClone(answer.data)) } : answer;
@@ -62,6 +65,7 @@ beforeAll(async () => {
 afterAll(() => app.close());
 beforeEach(() => {
   model.override = {};
+  model.before = {};
   model.calls = [];
 });
 
@@ -212,6 +216,39 @@ describe('preparing', () => {
     expect((await call('ama', 'POST', `submissions/${body.id}/retry`)).status).toBe(204);
     await drain();
     expect((await get(body.id)).status).toBe('ready');
+  });
+
+  it('picks up where it stopped, without paying for the same reading twice', async () => {
+    model.override[AGENT_NAMES.analyst] = () => {
+      throw new ModelError('Claude returned an error (529).', false);
+    };
+    const failed = await prepare('orrin');
+    expect(failed.status).toBe('failed');
+    model.override = {};
+    model.calls = [];
+    await call('ama', 'POST', `submissions/${failed.id}/retry`);
+    await drain();
+    expect((await get(failed.id)).status).toBe('ready');
+    expect(model.calls).toEqual([AGENT_NAMES.analyst]);
+  });
+
+  it('says which agent is working', async () => {
+    const seen: string[] = [];
+    let id = '';
+    for (const agent of [AGENT_NAMES.reader, AGENT_NAMES.checker, AGENT_NAMES.analyst]) {
+      model.before[agent] = async () => void seen.push((await get(id)).step);
+    }
+    id = (await call('ama', 'POST', 'samples/orrin')).body.id;
+    await drain();
+    expect(seen).toEqual(['read', 'check', 'advise']);
+  });
+
+  it('reads again when the broker sends something new', async () => {
+    const s = await prepare('delmar');
+    model.calls = [];
+    await call('ama', 'POST', `samples/replies/${s.id}`);
+    await drain();
+    expect(model.calls).toEqual([AGENT_NAMES.reader, AGENT_NAMES.checker, AGENT_NAMES.analyst]);
   });
 
   it('uses a reply that arrives while the agents are working', async () => {

@@ -5,40 +5,40 @@ import { FinancialTrend, type PreparedFacts } from './schemas/facts.js';
 import type { DecidingRole } from './schemas/people.js';
 import { Appetite, type Rules } from './schemas/rules.js';
 
-const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
+const usd = (amount: number) => `$${amount.toLocaleString('en-US')}`;
 
-export const totalInsuredValue = (p: PreparedFacts) =>
-  p.locations.reduce((sum, l) => sum + (numberOf(l.facts.insuredValue) ?? 0), 0);
+export const totalInsuredValue = ({ locations }: PreparedFacts) =>
+  locations.reduce((sum, { facts }) => sum + (numberOf(facts.insuredValue) ?? 0), 0);
 
 /** The appetite guide, applied by code. `today` is passed in so results can be repeated. */
 export function runChecks(
-  p: PreparedFacts,
+  facts: PreparedFacts,
   findings: Finding[],
   rules: Rules,
   today: Date,
 ): Check[] {
   const checks: Check[] = [];
-  const cls = rules.classes.find((c) => c.id === p.classId)!;
+  const business = rules.classes.find(({ id }) => id === facts.classId)!;
   checks.push({
     id: 'business',
     label: 'Type of business',
     result:
-      cls.appetite === Appetite.wanted
+      business.appetite === Appetite.wanted
         ? CheckResult.pass
-        : cls.appetite === Appetite.borderline
+        : business.appetite === Appetite.borderline
           ? CheckResult.refer
           : CheckResult.decline,
     detail:
-      cls.appetite === Appetite.wanted
-        ? `${cls.label} is a type of business Tarnfield wants.`
-        : cls.appetite === Appetite.borderline
-          ? `${cls.label} is borderline in the appetite guide.`
-          : `${cls.label} is on the list Tarnfield declines.`,
+      business.appetite === Appetite.wanted
+        ? `${business.label} is a type of business Tarnfield wants.`
+        : business.appetite === Appetite.borderline
+          ? `${business.label} is borderline in the appetite guide.`
+          : `${business.label} is on the list Tarnfield declines.`,
   });
 
   const year = today.getUTCFullYear();
-  const old = p.locations.filter((l) => {
-    const built = numberOf(l.facts.yearBuilt);
+  const old = facts.locations.filter((location) => {
+    const built = numberOf(location.facts.yearBuilt);
     return built !== null && year - built > rules.maxBuildingAgeYears;
   });
   checks.push({
@@ -46,16 +46,16 @@ export function runChecks(
     label: 'Building age',
     result: old.length ? CheckResult.refer : CheckResult.pass,
     detail: old.length
-      ? `${old.map((l) => `${l.name} (${l.facts.yearBuilt!.value})`).join(', ')}: more than ${rules.maxBuildingAgeYears} years old.`
+      ? `${old.map((location) => `${location.name} (${location.facts.yearBuilt!.value})`).join(', ')}: more than ${rules.maxBuildingAgeYears} years old.`
       : `No building is more than ${rules.maxBuildingAgeYears} years old.`,
   });
 
   const cutoff = new Date(today);
   cutoff.setUTCFullYear(year - rules.claimsWindowYears);
   // A claim with a date we cannot read is counted: leaving it out could hide a pattern.
-  const recent = p.losses.filter((l) => {
-    const d = new Date(l.date);
-    return Number.isNaN(d.getTime()) || d >= cutoff;
+  const recent = facts.losses.filter((loss) => {
+    const date = new Date(loss.date);
+    return Number.isNaN(date.getTime()) || date >= cutoff;
   });
   checks.push({
     id: 'claims',
@@ -66,8 +66,8 @@ export function runChecks(
       : `No claims in the last ${rules.claimsWindowYears} years.`,
   });
 
-  const total = totalInsuredValue(p);
-  const stated = numberOf(p.scalars.statedTotalValue);
+  const total = totalInsuredValue(facts);
+  const stated = numberOf(facts.scalars.statedTotalValue);
   if (stated !== null) {
     const off = Math.abs(stated - total) > (total * rules.valueMismatchPercent) / 100;
     checks.push({
@@ -80,7 +80,7 @@ export function runChecks(
     });
   }
 
-  const trend = p.scalars.financialTrend?.value;
+  const trend = facts.scalars.financialTrend?.value;
   checks.push({
     id: 'financials',
     label: 'Financial health',
@@ -94,7 +94,7 @@ export function runChecks(
       : `Revenue is ${trend}.`,
   });
 
-  const start = p.scalars.effectiveDate?.value;
+  const start = facts.scalars.effectiveDate?.value;
   if (start) {
     const past = start < today.toISOString().slice(0, 10);
     checks.push({
@@ -107,21 +107,23 @@ export function runChecks(
     });
   }
 
-  for (const [i, f] of findings.entries()) {
-    if (f.kind === FindingKind.note) continue;
+  for (const [i, finding] of findings.entries()) {
+    if (finding.kind === FindingKind.note) continue;
     checks.push({
       id: `finding-${i}`,
-      label: f.kind === FindingKind.conflict ? 'Conflicting information' : 'Suspicious content',
+      label:
+        finding.kind === FindingKind.conflict ? 'Conflicting information' : 'Suspicious content',
       result: CheckResult.refer,
-      detail: f.summary,
+      detail: finding.summary,
     });
   }
   return checks;
 }
 
-export const mustRefer = (checks: Check[]) => checks.some((c) => c.result === CheckResult.refer);
+export const mustRefer = (checks: Check[]) =>
+  checks.some(({ result }) => result === CheckResult.refer);
 export const mustDecline = (checks: Check[]) =>
-  checks.some((c) => c.result === CheckResult.decline);
+  checks.some(({ result }) => result === CheckResult.decline);
 
 /**
  * The rules have the last word over the agent. It may be more cautious than they are, never less.
@@ -137,11 +139,16 @@ export function boundRecommendation(agent: Action, checks: Check[]): Action {
  * disagreement, and neither is a senior person deciding a file that was recommended for referral.
  */
 export function followsAdvice(
-  d: { action: Action; role: DecidingRole },
+  decision: { action: Action; role: DecidingRole },
   advice: { recommendation: Action; requiredRole: DecidingRole },
 ): boolean {
-  if (d.action === advice.recommendation) return true;
-  if (d.action === CheckResult.refer)
-    return advice.recommendation === Action.quote && LEVEL[d.role] < LEVEL[advice.requiredRole];
-  return advice.recommendation === CheckResult.refer && LEVEL[d.role] >= LEVEL[advice.requiredRole];
+  if (decision.action === advice.recommendation) return true;
+  if (decision.action === CheckResult.refer)
+    return (
+      advice.recommendation === Action.quote && LEVEL[decision.role] < LEVEL[advice.requiredRole]
+    );
+  return (
+    advice.recommendation === CheckResult.refer &&
+    LEVEL[decision.role] >= LEVEL[advice.requiredRole]
+  );
 }
