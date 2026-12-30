@@ -170,6 +170,24 @@ test('tells people when a file was blocked, and drafts the email that sends it b
   await expect(page.getByRole('button', { name: 'Approve and send' })).toBeEnabled();
 });
 
+test('finds a past submission by its broker', async ({ page }) => {
+  await signIn(page, 'Leon Fisk');
+  await openSample(page, 'kessler');
+  await openSample(page, 'lakefront');
+  await page.goto('/records');
+  const searches: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/records?q=')) searches.push(request.url());
+  });
+  await page
+    .getByPlaceholder('Search by business, broker or reference')
+    .pressSequentially('orchard', { delay: 40 });
+  await expect(page.getByRole('link', { name: /Lakefront/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Kessler/ }).first()).toBeVisible();
+  // One search for the whole word, not one for each letter.
+  expect(searches.filter((url) => !url.endsWith('q='))).toHaveLength(1);
+});
+
 test('only the chief can change the rules', async ({ page }) => {
   const save = page.getByRole('button', { name: 'Change the guide' });
   await signIn(page, 'Imran Qureshi');

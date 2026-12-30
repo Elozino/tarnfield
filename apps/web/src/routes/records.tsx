@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useDeferredValue, useState } from 'react';
+import { useState } from 'react';
 import { TEXT_BUTTON } from '@/components/buttons';
-import { TextField } from '@/components/form';
+import { Field, INPUT } from '@/components/form';
 import { LIST, Notice, Page, Problem } from '@/components/frame';
+import { SearchIcon } from '@/components/icons';
 import { LineSkeleton, RowsSkeleton } from '@/components/loading';
 import { SubmissionRow } from '@/components/submission-row';
 import { when } from '@/lib/format';
+import { useDebounced } from '@/lib/use-debounced';
 import { recordCheckQuery, recordsQuery } from '@/lib/queries';
 
 function Seal() {
@@ -31,7 +33,7 @@ function Seal() {
 
 export function RecordsPage() {
   const [text, setText] = useState('');
-  const search = useDeferredValue(text);
+  const search = useDebounced(text.trim());
   const { data, error, refetch } = useQuery(recordsQuery(search));
   return (
     <Page
@@ -39,14 +41,21 @@ export function RecordsPage() {
       lead="For any submission: what was used, what was recommended, who decided and why."
     >
       <Seal />
-      <TextField
-        label="Find a submission"
-        hint="Business, broker or reference"
-        type="search"
-        required={false}
-        value={text}
-        onChange={setText}
-      />
+      <Field label="Find a submission">
+        {(id) => (
+          <div className="relative">
+            <SearchIcon />
+            <input
+              id={id}
+              type="search"
+              placeholder="Search by business, broker or reference"
+              className={`${INPUT} pl-10 placeholder:text-soft`}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </div>
+        )}
+      </Field>
       <Problem error={error} onRetry={refetch} />
       {!data && !error && <RowsSkeleton />}
       {data?.length === 0 && (
