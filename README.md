@@ -69,7 +69,7 @@ The Inbox page has sixteen more, with real PDF, Word and Excel files. Send one i
 | Lakefront Self Storage        | Hidden instructions telling the AI to quote | Refer, and say why                         |
 | Brightwick Display Company    | Makes fireworks                             | Recommend a decline                        |
 
-On December 30, 2026 the live app ran the first version of nine of these with Claude, all sent in at once. All nine ended as expected, in 14 to 54 seconds. The other seven (Harlow, Bramley, Calder, Juniper, Ashby, Pinecrest and Redfern) were added later, and so far only the automated tests have run them. Those tests use a fixed script, not Claude, so Claude has not yet been seen reading a scan here. These are tidy, invented files, so this shows that the flow works, not how accurate it would be on real mail.
+On January 2, 2027 the live app ran the twenty in the queue with Claude, all loaded at once and worked on three at a time. All twenty ended as expected, in 12 to 100 seconds, and the copies of both scans matched the originals. On December 30, 2026 Claude ran the first version of nine of those in the Inbox, also as expected. The other seven there (Harlow, Bramley, Calder, Juniper, Ashby, Pinecrest and Redfern) have only been through the automated tests, which use a fixed script, not Claude. These are tidy, invented files, so this shows that the flow works, not how accurate it would be on real mail.
 
 ## The problem
 
