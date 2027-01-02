@@ -222,6 +222,47 @@ sample(
     7_800_000, NONE,
 )
 sample(
+    "calder", "Halden Brokerage",
+    application("Calder Household Distribution",
+                "Storage and distribution of packaged household goods",
+                "2027-03-22", "$11,300,000", 24, "growing"),
+    [["Fort Wayne", "610 Airport Expy, Fort Wayne, IN", 4_100_000, 2007, "Tilt-up concrete", "Yes"],
+     ["Bowling Green", "29 Freight Ln, Bowling Green, KY", 2_700_000, 2015, "Steel frame", "Yes"]],
+    6_800_000, [[date(2020, 6, 9), "Storm damage to roof", 61_000]],
+)
+sample(
+    "juniper", "Pike and Lowe",
+    application("Juniper Books", "Retail book stores",
+                "2027-04-12", "$8,700,000", 28, "steady"),
+    [["Denver", "215 Larkspur St, Denver, CO", 4_200_000, 1992, "Masonry", "Yes"],
+     ["Boulder", "40 Creek Ave, Boulder, CO", 2_900_000, 2003, "Masonry", "Yes"],
+     ["Provo", "73 Canyon Rd, Provo, UT", 2_500_000, 2013, "Steel frame", "Yes"]],
+    9_600_000, [[date(2024, 12, 3), "Burst pipe", 37_500]],
+)
+sample(
+    "ashby", "Carrow Partners",
+    application("Ashby Shelving", "Assembly of steel shelving for shops",
+                "2027-03-29", "$6,900,000", 33, "declining",
+                Revenue_2024="$9,800,000", Revenue_2025="$8,200,000", Revenue_2026="$6,900,000"),
+    [["Grand Rapids", "180 Assembly Dr, Grand Rapids, MI", 7_200_000, 1997, "Steel frame", "Yes"]],
+    7_200_000, NONE,
+)
+sample(
+    "pinecrest", "Westmere Insurance",
+    application("Pinecrest Trampoline Park", "Indoor trampoline park for families, with a cafe",
+                "2027-05-08", "$2,600,000", 6, "growing"),
+    [["Charlotte", "9 Skyline Dr, Charlotte, NC", 3_900_000, 2018, "Steel frame", "Yes"]],
+    3_900_000, NONE,
+)
+sample(
+    "redfern", "Carrow Partners",
+    application("Redfern Solvents", "Manufacture of industrial solvents and other chemicals",
+                "2027-06-15", "$27,000,000", 21, "steady"),
+    [["Waco", "3300 Plant Rd, Waco, TX", 14_500_000, 2001, "Reinforced concrete", "Yes"],
+     ["Tulsa", "512 Refinery Ave, Tulsa, OK", 9_800_000, 2009, "Steel frame", "Yes"]],
+    24_300_000, NONE,
+)
+sample(
     "lakefront", "Westmere Insurance",
     application("Lakefront Self Storage", "Self storage units rented to the public",
                 "2027-04-10", "$2,100,000", 9, "steady"),

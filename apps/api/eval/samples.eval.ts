@@ -37,6 +37,11 @@ const EXPECTED: Record<string, { value: number; claims: number; result: string }
   kessler: { value: 4.3e6, claims: 0, result: Action.refer },
   marlow: { value: 7.8e6, claims: 0, result: Action.refer },
   bramley: { value: 5.5e6, claims: 0, result: Action.quote },
+  calder: { value: 6.8e6, claims: 1, result: Action.quote },
+  juniper: { value: 9.6e6, claims: 1, result: Action.quote },
+  ashby: { value: 7.2e6, claims: 0, result: Action.refer },
+  pinecrest: { value: 3.9e6, claims: 0, result: Action.refer },
+  redfern: { value: 24.3e6, claims: 0, result: Action.decline },
   lakefront: { value: 5.6e6, claims: 0, result: Action.refer },
   brightwick: { value: 2.7e6, claims: 0, result: Action.decline },
 };

@@ -47,6 +47,9 @@ const CLASSES: [RegExp, BusinessClass][] = [
   [/processing/i, BusinessClass.food_processing],
   [/machin/i, BusinessClass.machine_shop],
   [/self storage/i, BusinessClass.self_storage],
+  [/distribution/i, BusinessClass.warehouse],
+  [/assembly/i, BusinessClass.light_manufacturing],
+  [/chemical/i, BusinessClass.chemical_manufacturing],
 ];
 
 export class ScriptedProvider implements ModelProvider {

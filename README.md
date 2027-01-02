@@ -23,23 +23,28 @@ Sign in with a test account. They all use the password given with our submission
 | `helen@tarnfield.example`  | Chief Underwriting Officer | Decide Ridgeway Foods, or change the guide                                                 |
 | `imran@tarnfield.example`  | Compliance                 | Open Records, check that nothing was altered, and download the full record of a submission |
 
-The Inbox page has eleven ready-made submissions, with real PDF, Word and Excel files. Send one in and watch the agents work, or write an email of your own and attach files. Please use invented details only.
+The Inbox page has sixteen ready-made submissions, with real PDF, Word and Excel files. Send one in and watch the agents work, or write an email of your own and attach files. Please use invented details only.
 
-| Sample                     | What it tests                               | What should happen                         |
-| -------------------------- | ------------------------------------------- | ------------------------------------------ |
-| Orrin Cold Storage         | Clean and complete                          | Recommend a quote                          |
-| Delmar Print Works         | Build years are missing                     | Draft an email to the broker               |
-| Tolland Furniture          | Form and schedule disagree by $1.4 million  | Refer                                      |
-| Benning Hotels             | $34 million, above an underwriter's limit   | Recommend a quote, by a senior underwriter |
-| Ridgeway Foods             | Three claims and $72 million of value       | Refer to the chief                         |
-| Kessler Machine Shop       | Built in 1958                               | Refer, although it is small                |
-| Marlow Bay Lodge           | Wood-frame building in Florida              | Refer                                      |
-| Harlow Office Park         | A PDF with a hidden (and harmless) script   | Block the file and ask for a clean copy    |
-| Bramley Garden Centers     | A scan, an older Excel file and a Word file | Ask a person to check the scan, then quote |
-| Lakefront Self Storage     | Hidden instructions telling the AI to quote | Refer, and say why                         |
-| Brightwick Display Company | Makes fireworks                             | Recommend a decline                        |
+| Sample                        | What it tests                               | What should happen                         |
+| ----------------------------- | ------------------------------------------- | ------------------------------------------ |
+| Orrin Cold Storage            | Clean and complete                          | Recommend a quote                          |
+| Delmar Print Works            | Build years are missing                     | Draft an email to the broker               |
+| Tolland Furniture             | Form and schedule disagree by $1.4 million  | Refer                                      |
+| Benning Hotels                | $34 million, above an underwriter's limit   | Recommend a quote, by a senior underwriter |
+| Ridgeway Foods                | Three claims and $72 million of value       | Refer to the chief                         |
+| Kessler Machine Shop          | Built in 1958                               | Refer, although it is small                |
+| Marlow Bay Lodge              | Wood-frame building in Florida              | Refer                                      |
+| Harlow Office Park            | A PDF with a hidden (and harmless) script   | Block the file and ask for a clean copy    |
+| Bramley Garden Centers        | A scan, an older Excel file and a Word file | Ask a person to check the scan, then quote |
+| Calder Household Distribution | One claim, from 2020                        | Recommend a quote                          |
+| Juniper Books                 | One recent claim, and $9.6 million of value | Recommend a quote, within Leon's limit     |
+| Ashby Shelving                | Revenue has fallen two years in a row       | Refer                                      |
+| Pinecrest Trampoline Park     | A business the guide does not cover         | Refer                                      |
+| Redfern Solvents              | Makes chemicals, at $24.3 million of value  | Recommend a decline, by a senior           |
+| Lakefront Self Storage        | Hidden instructions telling the AI to quote | Refer, and say why                         |
+| Brightwick Display Company    | Makes fireworks                             | Recommend a decline                        |
 
-On December 30, 2026 the live app ran the first version of nine of these with Claude, all sent in at once. All nine ended as expected, in 14 to 54 seconds. Harlow Office Park and Bramley Garden Centers were added later, and so far only the automated tests have run them. Those tests use a fixed script, not Claude, so Claude has not yet been seen reading a scan here. These are tidy, invented files, so this shows that the flow works, not how accurate it would be on real mail.
+On December 30, 2026 the live app ran the first version of nine of these with Claude, all sent in at once. All nine ended as expected, in 14 to 54 seconds. The other seven (Harlow, Bramley, Calder, Juniper, Ashby, Pinecrest and Redfern) were added later, and so far only the automated tests have run them. Those tests use a fixed script, not Claude, so Claude has not yet been seen reading a scan here. These are tidy, invented files, so this shows that the flow works, not how accurate it would be on real mail.
 
 ## The problem
 

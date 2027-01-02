@@ -115,6 +115,11 @@ describe('preparing', () => {
     ['ridgeway', 'ready', 'refer', 'cuo'],
     ['kessler', 'ready', 'refer', 'senior'],
     ['marlow', 'ready', 'refer', 'senior'],
+    ['calder', 'ready', 'quote', 'underwriter'],
+    ['juniper', 'ready', 'quote', 'underwriter'],
+    ['ashby', 'ready', 'refer', 'senior'],
+    ['pinecrest', 'ready', 'refer', 'senior'],
+    ['redfern', 'ready', 'decline', 'senior'],
     ['lakefront', 'ready', 'refer', 'senior'],
     ['brightwick', 'ready', 'decline', 'underwriter'],
   ])('%s ends %s with %s for the %s', async (id, status, recommendation, requiredRole) => {
