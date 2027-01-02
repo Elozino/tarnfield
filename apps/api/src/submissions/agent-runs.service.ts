@@ -15,6 +15,7 @@ import { type Database, InjectDb } from '../database/database.module.js';
 import { agentRuns } from '../database/schema.js';
 
 const DAY_MS = 86_400_000;
+const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 
 /** What an agent works on. */
 interface Subject {
@@ -79,10 +80,9 @@ export class AgentRunsService {
   }
 
   /** Everything that shapes an answer: the model, the instructions and the material. */
-  private hashOf({ agent, system, user }: ModelRequest<unknown>) {
-    return createHash('sha256')
-      .update(JSON.stringify([this.model.name, agent, system, user]))
-      .digest('hex');
+  private hashOf({ agent, system, user, pdf }: ModelRequest<unknown>) {
+    const material = [this.model.name, agent, system, user, ...(pdf ? [sha256(pdf)] : [])];
+    return sha256(JSON.stringify(material));
   }
 
   private async earlierAnswer<T>(

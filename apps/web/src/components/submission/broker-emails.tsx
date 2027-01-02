@@ -128,7 +128,12 @@ export function BrokerEmails({
   const sent = messages.filter((message) => message.status === MessageStatus.sent);
   const draft =
     status === SubmissionStatus.needs_check
-      ? messages.findLast((message) => message.status === MessageStatus.draft)
+      ? messages.findLast(
+          (message) =>
+            message.status === MessageStatus.draft &&
+            // One from before the broker's last reply asks for what has already come.
+            message.createdAt >= (submission.preparation?.createdAt ?? ''),
+        )
       : undefined;
   const canWrite = canWork && !isClosed(status) && status !== SubmissionStatus.preparing;
   const isOpen = canWrite && (isWriting || draft !== undefined);

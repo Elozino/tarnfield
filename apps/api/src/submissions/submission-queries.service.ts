@@ -45,7 +45,7 @@ import {
 } from '../database/schema.js';
 import { RulesService } from '../rules/rules.service.js';
 import { SAMPLES } from '../samples/samples.js';
-import { DOCUMENT_TEXT } from './document-text.js';
+import { documentsOf } from './document-text.js';
 import { detailFor, rowFor } from './visible-to.js';
 
 const iso = <T extends { createdAt: Date }>(row: T) => ({
@@ -193,11 +193,7 @@ export class SubmissionQueriesService {
       .where(eq(preparations.submissionId, id))
       .orderBy(desc(preparations.version))
       .limit(1);
-    const docs = await this.db
-      .select(DOCUMENT_TEXT)
-      .from(documents)
-      .where(eq(documents.submissionId, id))
-      .orderBy(asc(documents.createdAt));
+    const docs = await documentsOf(this.db, id);
     const blocked = await this.db
       .select()
       .from(blockedFiles)
@@ -264,6 +260,7 @@ export class SubmissionQueriesService {
         receivedAt: submissions.receivedAt,
         preparedAt: preparations.createdAt,
         recommendation: preparations.recommendation,
+        gaps: preparations.gaps,
       })
       .from(submissions)
       .innerJoin(
@@ -273,10 +270,10 @@ export class SubmissionQueriesService {
       .where(isNotNull(submissions.sampleId))
       .orderBy(submissions.sampleId, desc(submissions.receivedAt));
     return new Map(
-      runs.map(({ sampleId, receivedAt, preparedAt, recommendation }) => [
+      runs.map(({ sampleId, receivedAt, preparedAt, recommendation, gaps }) => [
         sampleId,
         {
-          outcome: recommendation ?? ('ask' as const),
+          outcome: recommendation ?? (gaps.length ? ('ask' as const) : ('check' as const)),
           seconds: Math.round((preparedAt.getTime() - receivedAt.getTime()) / 1000),
           at: preparedAt.toISOString(),
         },

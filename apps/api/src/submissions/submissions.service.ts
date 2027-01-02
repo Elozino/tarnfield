@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   ActorType,
+  type CheckScanInput,
   cleanValue,
   type CorrectFactsInput,
   DocumentKind,
@@ -24,15 +25,24 @@ import {
 } from '@tarnfield/shared';
 import { eq } from 'drizzle-orm';
 import { type Database, InjectDb, type Transaction } from '../database/database.module.js';
-import { blockedFiles, corrections, documents, messages, submissions } from '../database/schema.js';
+import {
+  blockedFiles,
+  corrections,
+  documents,
+  messages,
+  scanTexts,
+  submissions,
+} from '../database/schema.js';
 import { recordEvent } from '../audit/audit-log.js';
 import { type Sample, SAMPLES, sampleUploads } from '../samples/samples.js';
+import { documentsOf } from './document-text.js';
 import { enqueue } from './job-queue.js';
 import { openUploads } from './read-upload.js';
 
 export interface IncomingFile {
   kind: DocumentKind;
   name: string;
+  /** Empty for a scan, until an agent has copied out its words. */
   content: string;
   original: Buffer;
   mimeType: string;
@@ -212,6 +222,32 @@ export class SubmissionsService {
         actor: person.name,
         action: 'Checked or corrected details',
         detail: { items: clean, reason },
+      });
+      await this.prepareAgain(tx, submissionId);
+    });
+  }
+
+  /** Someone compared what the agent copied out of a scan with the scan, and fixed it if needed. */
+  async checkScan(
+    person: Person,
+    submissionId: string,
+    documentId: string,
+    { text }: CheckScanInput,
+  ) {
+    await this.db.transaction(async (tx) => {
+      const submission = await this.lock(tx, submissionId);
+      if (isClosed(submission.status) || submission.status === SubmissionStatus.preparing)
+        throw new ConflictException('This submission cannot be changed right now.');
+      const files = await documentsOf(tx, submissionId);
+      const scan = files.find((file) => file.id === documentId && file.scan);
+      if (!scan) throw new NotFoundException('There is no such scan.');
+      await tx.insert(scanTexts).values({ submissionId, documentId, text, checkedBy: person.id });
+      await recordEvent(tx, {
+        submissionId,
+        actorType: ActorType.person,
+        actor: person.name,
+        action: `Checked a scan: ${scan.name}`,
+        detail: { changed: text !== scan.content },
       });
       await this.prepareAgain(tx, submissionId);
     });

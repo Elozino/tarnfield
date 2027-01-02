@@ -23,7 +23,7 @@ Sign in with a test account. They all use the password given with our submission
 | `helen@tarnfield.example`  | Chief Underwriting Officer | Decide Ridgeway Foods, or change the guide                                                 |
 | `imran@tarnfield.example`  | Compliance                 | Open Records, check that nothing was altered, and download the full record of a submission |
 
-The Inbox page has ten ready-made submissions, with real PDF and Excel files. Send one in and watch the agents work, or write an email of your own and attach files. Please use invented details only.
+The Inbox page has eleven ready-made submissions, with real PDF, Word and Excel files. Send one in and watch the agents work, or write an email of your own and attach files. Please use invented details only.
 
 | Sample                     | What it tests                               | What should happen                         |
 | -------------------------- | ------------------------------------------- | ------------------------------------------ |
@@ -35,10 +35,11 @@ The Inbox page has ten ready-made submissions, with real PDF and Excel files. Se
 | Kessler Machine Shop       | Built in 1958                               | Refer, although it is small                |
 | Marlow Bay Lodge           | Wood-frame building in Florida              | Refer                                      |
 | Harlow Office Park         | A PDF with a hidden (and harmless) script   | Block the file and ask for a clean copy    |
+| Bramley Garden Centers     | A scan, an older Excel file and a Word file | Ask a person to check the scan, then quote |
 | Lakefront Self Storage     | Hidden instructions telling the AI to quote | Refer, and say why                         |
 | Brightwick Display Company | Makes fireworks                             | Recommend a decline                        |
 
-On December 30, 2026 the live app ran the first version of nine of these with Claude, all sent in at once. All nine ended as expected, in 14 to 54 seconds. Harlow Office Park was added later, and so far only the automated tests have run it. These are tidy, invented files, so this shows that the flow works, not how accurate it would be on real mail.
+On December 30, 2026 the live app ran the first version of nine of these with Claude, all sent in at once. All nine ended as expected, in 14 to 54 seconds. Harlow Office Park and Bramley Garden Centers were added later, and so far only the automated tests have run them. Those tests use a fixed script, not Claude, so Claude has not yet been seen reading a scan here. These are tidy, invented files, so this shows that the flow works, not how accurate it would be on real mail.
 
 ## The problem
 
@@ -60,6 +61,9 @@ Broker's email and files
 File check (code) ──▶ a dangerous file is blocked, and the broker is asked for a clean copy
    │
    ▼
+Scan agent (scans only) ──▶ copies out the words, and a person compares them with the scan
+   │
+   ▼
 Reading agent ──▶ code checks every quote against the document
    │                 │
    │                 ├─ a value cannot be found ──▶ a person checks it
@@ -79,6 +83,7 @@ An underwriter decides, or refers it up ──▶ policy system, broker told, re
 
 | Agent                | What it does                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------- |
+| Scan agent           | Copies out the words of a scanned PDF, for a person to check                                      |
 | Reading agent        | Finds the facts in the documents, with an exact quote for each                                    |
 | Checking agent       | Works through the documents with tools: open a document, add up figures, look up past submissions |
 | Broker agent         | Drafts the email asking for missing details                                                       |
@@ -111,6 +116,7 @@ The limits still apply to the last two rows: a file with a reason to refer goes 
 - **Each role sees and does only what its work needs.** One list (`permissions.ts`) sets it, the server enforces it, and the Guide page shows it. What a role may not see never leaves the server.
 - **Approval limits are enforced on the server.** Blocked attempts are recorded.
 - **Values are proven.** A value whose quote is not in the document, or whose number is not in the quote, stops the file until a person checks it.
+- **A scan always stops for a person.** Code can prove a quote against a document's own words, but a scan has none, only an agent's copy of them. So nothing is recommended until someone has compared the copy with the scan and put their name to it.
 - **Every file is checked before it is opened.** One with a script, a macro, a hidden file, a program in disguise, a link that fetches something or a lock is turned away: it is not read and not kept, and the broker is asked for a clean copy.
 - **Broker documents are treated as untrusted.** A sample contains hidden instructions for the AI. Even if an agent were fooled, it still could not decide anything.
 - **Records are add-only.** The database refuses edits and deletions, and each entry is sealed to the one before it, so tampering shows. This does not stop someone with full database control from rebuilding the whole chain. For that, a copy of the latest seal should be kept somewhere else.
@@ -169,11 +175,11 @@ packages/shared        what both sides agree on, with no AI and no database
   src/checks.ts        the appetite guide
   src/grounding.ts     proving a value against its document
 apps/api/src           one folder per feature
-  agents               the four agents and their prompts
+  agents               the five agents and their prompts
   submissions          reading and checking files, the pipeline step by step, the worker, decisions
   audit, records       the sealed record
   rules, auth, ai, database, samples
-apps/api/samples       the sample brokers' PDFs and spreadsheets
+apps/api/samples       the sample brokers' files
 apps/web/src           routes, components, lib
 apps/web/e2e           the browser tests
 tools/samples          the script that makes the sample files
@@ -266,10 +272,10 @@ Dana had no answer on these, and asked what we would assume.
 - **One server.** The count of wrong passwords is kept in that server's memory, and the worker looks for new jobs only on the server that received them. Several servers would need both in the database.
 - **The file check is not an antivirus engine.** It turns away what viruses travel in, and does not know them by name. Some honest forms contain scripts, and those brokers are asked for a plain copy too. Tarnfield's own virus scanner should sit in front of the mailbox.
 - **Word files are read as words only.** Tables, headers, text boxes, notes and comments are included. Pictures and ticked form boxes are not. A Word file with no words in it is refused.
+- **A scan is a PDF.** Photos, and pictures inside a Word file, are not read. A scan can have up to 10 pages. A scanned page that also carries typed words, such as a fax header, counts as a page of words, and the picture on it is missed.
 - **The daily limit is approximate.** Agents working at the same moment can go over it by a few runs.
 - **An agent's answer is reused** when the same question comes up again for the same submission, so trying again after a failure does not pay for work already done.
 
 ## Not finished
 
-- Scanned PDFs. A PDF needs selectable text, and we say so when it has none.
-- Connections to a real mailbox and policy system.
+- Connections to a real mailbox and policy system. Tarnfield is fictional, so there is nothing to connect to: [stand-ins](#stand-ins) take their place.

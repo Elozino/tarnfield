@@ -5,6 +5,7 @@ import { AgentRunsService } from './agent-runs.service.js';
 import { DecisionsService } from './decisions.service.js';
 import { PipelineService } from './pipeline.service.js';
 import { PreparationsService } from './preparations.service.js';
+import { ScansService } from './scans.service.js';
 import { SubmissionQueriesService } from './submission-queries.service.js';
 import { SubmissionsController } from './submissions.controller.js';
 import { SubmissionsService } from './submissions.service.js';
@@ -19,6 +20,7 @@ import { SubmissionsWorker } from './submissions.worker.js';
     DecisionsService,
     AgentRunsService,
     PreparationsService,
+    ScansService,
     PipelineService,
     SubmissionsWorker,
   ],

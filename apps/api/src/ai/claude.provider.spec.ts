@@ -70,6 +70,17 @@ describe('talking to Claude', () => {
     });
     expect(sent[0].output_config.format.type).toBe('json_schema');
   });
+  it('sends a scan as a file, ahead of the words about it', async () => {
+    replies = [{ content: [{ type: 'text', text: '{"total":3}' }] }];
+    await model().ask({ agent: 'A', system: 's', user: 'u', schema, pdf: Buffer.from('%PDF-') });
+    expect(sent[0].messages[0].content).toEqual([
+      {
+        type: 'document',
+        source: { type: 'base64', media_type: 'application/pdf', data: 'JVBERi0=' },
+      },
+      { type: 'text', text: 'u' },
+    ]);
+  });
   it('lets the agent use tools, corrects a bad finish, and keeps the steps', async () => {
     replies = [
       use('1', 'add_up', { numbers: [1, 2] }),

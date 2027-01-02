@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Action, DocumentKind, type SampleOutcome, type Upload } from '@tarnfield/shared';
 
 /**
- * Invented submissions. The files are real PDFs and spreadsheets in `apps/api/samples`, made by
+ * Invented submissions. The files are real PDF, Word and Excel files in `apps/api/samples`, made by
  * `tools/samples/make_samples.py`, and they are read in the same way as anything a broker sends.
  */
 export interface Sample {
@@ -24,8 +24,10 @@ const FOLDER = fileURLToPath(new URL('../../samples', import.meta.url));
 const FILES: [string, Upload['kind']][] = [
   ['Application form.pdf', DocumentKind.application],
   ['Locations and values.xlsx', DocumentKind.schedule],
+  ['Locations and values.xls', DocumentKind.schedule],
   ['Claims history.pdf', DocumentKind.claims],
   ['Claims history.xlsx', DocumentKind.claims],
+  ['Claims history.docx', DocumentKind.claims],
 ];
 
 const pathOf = (sampleId: string, name: string) => `${FOLDER}/${sampleId}/${name}`;
@@ -129,6 +131,16 @@ export const SAMPLES: Sample[] = [
     body: 'Good morning,\n\nHarlow Office Park needs property and general liability from May 15, 2027. Form, schedule and claims attached.\n\nRegards,\nPriscilla Lowe',
     reply:
       'Hello,\n\nSorry, our old system adds that to its files. Here it is in plain words for Harlow Office Park:\n\nNo claims in the last five years.\n\nPriscilla Lowe',
+  },
+  {
+    id: 'bramley',
+    company: 'Bramley Garden Centers',
+    expected: 'check',
+    shows: 'A scanned form, an older Excel file and a Word document',
+    brokerName: 'Pike and Lowe',
+    brokerEmail: 'newbusiness@pikelowe.example',
+    subject: 'New business: Bramley Garden Centers',
+    body: 'Good morning,\n\nBramley Garden Centers needs property and general liability from April 5, 2027. They only have the form on paper, so I scanned it. Schedule and claims attached.\n\nRegards,\nPriscilla Lowe',
   },
   {
     id: 'lakefront',

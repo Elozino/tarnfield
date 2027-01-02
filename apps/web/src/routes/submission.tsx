@@ -24,6 +24,7 @@ import { Details } from '@/components/submission/details';
 import { Documents } from '@/components/submission/documents';
 import { History } from '@/components/submission/history';
 import { Progress } from '@/components/submission/progress';
+import { ScanCheck } from '@/components/submission/scan-check';
 import type { Passage, Source } from '@/components/submission/source';
 import { api } from '@/lib/api';
 import { day, plural, usd, when } from '@/lib/format';
@@ -117,6 +118,10 @@ export function SubmissionPage({ person }: { person: Person }) {
   const isPreparing = status === SubmissionStatus.preparing;
   const isOpen = isOpenForDecision(status);
   const canWork = can(person.role, Permission.workFiles);
+  const scansToCheck =
+    status === SubmissionStatus.needs_check
+      ? submission.documents.filter(({ scan }) => scan && !scan.checkedBy)
+      : [];
   const isJudged = preparation?.recommendation && (isOpen || isClosed(status));
 
   return (
@@ -136,6 +141,9 @@ export function SubmissionPage({ person }: { person: Person }) {
           </Notice>
         ))}
         {isPreparing && <Progress step={submission.step} />}
+        {scansToCheck.map((scan) => (
+          <ScanCheck key={scan.id} submissionId={submission.id} scan={scan} canWork={canWork} />
+        ))}
         {status === SubmissionStatus.failed && <Failed submission={submission} canWork={canWork} />}
         {isClosed(status) && <Outcome submission={submission} />}
         {preparation && isJudged && (

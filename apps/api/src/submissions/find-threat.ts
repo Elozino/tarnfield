@@ -33,7 +33,8 @@ export function findThreat(bytes: Buffer): string | null {
 }
 
 const PDF_THREATS: [RegExp, string][] = [
-  [/\/(JavaScript|JS)\b/, 'contains a script'],
+  // `/JS` alone turns up by chance in the pixels of a scan, so it counts only with a script after it.
+  [/\/JavaScript\b|\/JS\s*([(<]|\d+\s+\d+\s+R)/, 'contains a script'],
   [/\/Launch\b/, 'tries to start another program'],
   [/\/EmbeddedFiles?\b/, 'has another file hidden inside it'],
   [/\/RichMedia\b/, 'contains active media'],

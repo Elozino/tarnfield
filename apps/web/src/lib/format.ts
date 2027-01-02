@@ -26,10 +26,11 @@ export const ACTION_LABEL: Record<Action, string> = {
   decline: 'Decline',
   refer: 'Refer',
 };
-/** A sample can also lead to an email instead of a recommendation. */
+/** A sample can also lead to an email, or to a person, instead of a recommendation. */
 export const OUTCOME_LABEL: Record<SampleOutcome, string> = {
   ...ACTION_LABEL,
   ask: 'Ask the broker',
+  check: 'A person checks it',
 };
 
 export const usd = (amount: number | null | undefined) =>

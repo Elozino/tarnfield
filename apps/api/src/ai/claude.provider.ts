@@ -53,7 +53,7 @@ export class ClaudeProvider implements ModelProvider {
       model: this.name,
       max_tokens: 16_000,
       system: call.system,
-      messages: [{ role: 'user', content: call.user }],
+      messages: [{ role: 'user', content: contentOf(call) }],
       output_config: { format: zodOutputFormat(call.schema) },
     });
     this.assertFinished(message.stop_reason);
@@ -150,4 +150,17 @@ export class ClaudeProvider implements ModelProvider {
   }
 }
 
+/** The file goes before the words about it. */
+function contentOf({ pdf, user }: ModelRequest<unknown>): Anthropic.MessageParam['content'] {
+  if (!pdf) return user;
+  const source = {
+    type: 'base64',
+    media_type: 'application/pdf',
+    data: pdf.toString('base64'),
+  } as const;
+  return [
+    { type: 'document', source },
+    { type: 'text', text: user },
+  ];
+}
 const toSchema = (schema: z.ZodType) => z.toJSONSchema(schema) as Anthropic.Tool.InputSchema;

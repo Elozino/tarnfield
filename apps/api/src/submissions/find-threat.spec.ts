@@ -56,6 +56,7 @@ describe('findThreat', () => {
     ['a script in a PDF', pdf('/OpenAction << /S /JavaScript /JS (app.alert) >>'), 'a script'],
     ['a script packed out of sight', packed('<< /S /JavaScript >>'), 'a script'],
     ['a script written in codes', pdf('/S /J#61vaScript'), 'a script'],
+    ['a script kept elsewhere in the file', pdf('/JS 12 0 R'), 'a script'],
     ['a PDF that starts a program', pdf('/S /Launch /F (cmd.exe)'), 'start another program'],
     ['a file inside a PDF', pdf('/Type /EmbeddedFile'), 'hidden inside'],
     ['a locked PDF', pdf('/Encrypt 5 0 R'), 'locked'],
@@ -121,6 +122,8 @@ describe('findThreat', () => {
     ['a template on the sender’s own disk', link('attachedTemplate', 'file:///C:\\a.dotx')],
     ['an old workbook that links to itself', old({ Workbook: record(0x1_ae, '01000104') })],
   ])('does not mind %s', (_, bytes) => expect(findThreat(bytes)).toBeNull());
+  it('does not mistake the pixels of a scan for a script', () =>
+    expect(findThreat(pdf('stream\n\u00ff/JS \u0080\u0001endstream'))).toBeNull());
   it('does not mind the word JavaScript in the text of an email', () => {
     expect(findThreat(file('We build JavaScript apps.'))).toBeNull();
   });

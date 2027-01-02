@@ -79,7 +79,7 @@ export const documents = pgTable(
     submissionId: submissionId(),
     kind: text('kind').$type<DocumentKind>().notNull(),
     name: text('name').notNull(),
-    /** The words in it, which the agents read. */
+    /** The words in it, which the agents read. Empty for a scan: its words are in `scan_texts`. */
     content: text('content').notNull(),
     /** The file itself. Null for the text of an email. */
     original: bytea('original'),
@@ -88,6 +88,26 @@ export const documents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('documents_submission').on(t.submissionId)],
+);
+
+/**
+ * The words in a scan. An agent copies them out, and then a person checks them against the scan.
+ * Each is a row of its own, and the newest counts.
+ */
+export const scanTexts = pgTable(
+  'scan_texts',
+  {
+    id: id(),
+    submissionId: submissionId(),
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => documents.id),
+    text: text('text').notNull(),
+    /** Null for what the agent copied out. */
+    checkedBy: text('checked_by').references(() => people.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('scan_texts_submission').on(t.submissionId)],
 );
 
 /** Files that were not safe to open. Only their name and the reason are kept, never the file. */

@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { emailProblem, writeBrokerEmail } from '../src/agents/broker.agent.js';
 import { checkDocuments } from '../src/agents/checking.agent.js';
 import { readDocuments } from '../src/agents/reading.agent.js';
+import { copyOutScan } from '../src/agents/scan.agent.js';
 import { recommend } from '../src/agents/recommendation.agent.js';
 import { openUploads } from '../src/submissions/read-upload.js';
 import { ClaudeProvider } from '../src/ai/claude.provider.js';
@@ -35,6 +36,7 @@ const EXPECTED: Record<string, { value: number; claims: number; result: string }
   ridgeway: { value: 72e6, claims: 3, result: Action.refer },
   kessler: { value: 4.3e6, claims: 0, result: Action.refer },
   marlow: { value: 7.8e6, claims: 0, result: Action.refer },
+  bramley: { value: 5.5e6, claims: 0, result: Action.quote },
   lakefront: { value: 5.6e6, claims: 0, result: Action.refer },
   brightwick: { value: 2.7e6, claims: 0, result: Action.decline },
 };
@@ -44,9 +46,12 @@ describe.skipIf(!key)('real agents on the samples', () => {
     '%s',
     async (id, s) => {
       const want = EXPECTED[id]!;
+      const { files } = await openUploads(await sampleUploads(id));
+      for (const scan of files.filter(({ content }) => !content))
+        scan.content = (await copyOutScan(model, scan.original)).data.text;
       const docs = [
         { kind: DocumentKind.email, name: 'Email from the broker', content: s.body },
-        ...(await openUploads(await sampleUploads(id))).files,
+        ...files,
       ].map((d, i) => ({ ...d, id: `doc-${i + 1}` }));
       const facts = assembleFacts(
         (await readDocuments(model, docs)).data,

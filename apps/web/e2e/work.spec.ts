@@ -184,6 +184,26 @@ test('tells people when a file was blocked, and drafts the email that sends it b
   await expect(page.getByRole('button', { name: 'Approve and send' })).toBeEnabled();
 });
 
+test('someone checks a scan, and only then is the file ready', async ({ page }) => {
+  await signIn(page, 'Ama Boateng');
+  await openSample(page, 'bramley');
+  await expect(page.getByText('Nobody has checked it yet')).toBeHidden();
+  await page.getByRole('button', { name: 'Application form' }).click();
+  await expect(page.getByText('Nobody has checked it yet')).toBeVisible();
+  const words = page.getByLabel('Words in the scan');
+  await expect(words).toHaveValue(/Annual revenue: \$4,800,000/);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Open the scan' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('Application form.pdf');
+  await words.fill((await words.inputValue()).replace('$4,800,000', '$4,900,000'));
+  await page.getByRole('button', { name: 'These words match the scan' }).click();
+  await expect(page.getByText('Ready to decide')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Checked against it by Ama Boateng')).toBeVisible();
+  await expect(page.getByText('$4,900,000', { exact: true })).toBeVisible();
+});
+
 test('finds a past submission by its broker', async ({ page }) => {
   await signIn(page, 'Leon Fisk');
   await openSample(page, 'kessler');

@@ -1,7 +1,7 @@
-import type { SubmissionDetail } from '@tarnfield/shared';
+import type { DocumentView, SubmissionDetail } from '@tarnfield/shared';
 import { locateQuote } from '@/lib/locate-quote';
 import { TEXT_LINK } from '../buttons';
-import type { Passage } from './source';
+import { fileAddress, type Passage } from './source';
 
 const TAB =
   'min-h-10 cursor-pointer border-b-2 text-base aria-pressed:border-accent not-aria-pressed:border-transparent not-aria-pressed:text-soft hover:text-ink';
@@ -25,6 +25,14 @@ function Marked({ content, passage }: { content: string; passage: Passage | null
     </>
   );
 }
+
+/** The words on show are a copy, so the reader has to know who stands behind them. */
+const ScanNote = ({ checkedBy }: NonNullable<DocumentView['scan']>) => (
+  <p className="mb-3 text-sm text-soft">
+    Copied out of a scan by the Scan agent.{' '}
+    {checkedBy ? `Checked against it by ${checkedBy}.` : 'Nobody has checked it yet.'}
+  </p>
+);
 
 /** What the broker sent, exactly as it arrived, with the passage someone asked to see marked. */
 export function Documents({
@@ -56,13 +64,14 @@ export function Documents({
         ))}
         {open.mimeType && (
           <a
-            href={`/api/submissions/${submissionId}/documents/${open.id}`}
+            href={fileAddress(submissionId, open.id)}
             className={`${TEXT_LINK} my-auto ml-auto text-sm`}
           >
             Download the {open.name.endsWith('.pdf') ? 'PDF' : 'file'}
           </a>
         )}
       </div>
+      {open.scan && <ScanNote {...open.scan} />}
       <pre
         // Scrolls on its own, so it has to be reachable by keyboard.
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex

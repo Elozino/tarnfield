@@ -1,17 +1,23 @@
-"""Makes the sample brokers' files: real PDFs and spreadsheets, with invented businesses.
+"""Makes the sample brokers' files: real PDF, Word and Excel files, with invented businesses.
 
 Run from the repo root after changing anything here:  python3 tools/samples/make_samples.py
-Needs: pip install reportlab openpyxl
+Needs: pip install reportlab openpyxl pillow python-docx xlwt
 """
 
 from datetime import date
+from io import BytesIO
 from pathlib import Path
+from random import Random
 from shutil import rmtree
 
+import xlwt
+from docx import Document
 from openpyxl import Workbook
 from openpyxl.styles import Font
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import LETTER
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfdoc import PDFDictionary, PDFName, PDFString
 from reportlab.pdfgen.canvas import Canvas
 
@@ -48,6 +54,49 @@ def pdf_with_script(path: Path) -> None:
         {"S": PDFName("JavaScript"), "JS": PDFString("app.alert('Harmless test');")}
     )
     page.save()
+
+
+def scan(path: Path, broker: str, title: str, lines: list[str]) -> None:
+    """A picture of a page, a little crooked and dirty, with no words a computer can select."""
+    width, height = 1275, 1650  # US Letter at 150 dots to the inch
+    paper = Image.new("L", (width, height), 250)
+    draw = ImageDraw.Draw(paper)
+    draw.text((133, 120), broker, font=ImageFont.load_default(21), fill=95)
+    draw.text((133, 190), title, font=ImageFont.load_default(31), fill=30)
+    for row, line in enumerate(lines):
+        y = 290 + row * 62
+        draw.text((133, y), line, font=ImageFont.load_default(24), fill=35)
+        draw.line((133, y + 40, 1142, y + 40), fill=190)
+    dirt = Random(7)
+    for _ in range(900):
+        x, y = dirt.randrange(width), dirt.randrange(height)
+        draw.point((x, y), fill=dirt.randrange(120, 200))
+    paper = paper.rotate(0.7, fillcolor=238, resample=Image.Resampling.BICUBIC)
+    picture = BytesIO()
+    paper.filter(ImageFilter.GaussianBlur(0.6)).save(picture, "JPEG", quality=70)
+    page = Canvas(str(path), pagesize=LETTER, invariant=1)
+    page.drawImage(ImageReader(picture), 0, 0, *LETTER)
+    page.save()
+
+
+def old_sheet(path: Path, title: str, rows: list[list]) -> None:
+    """A spreadsheet the way Excel saved it until 2003."""
+    book = xlwt.Workbook()
+    page = book.add_sheet(title)
+    for r, row in enumerate(rows):
+        for c, value in enumerate(row):
+            page.write(r, c, value)
+    book.save(str(path))
+
+
+def word(path: Path, title: str, lines: list[str]) -> None:
+    page = Document()
+    page.core_properties.author = "Tarnfield samples"
+    page.core_properties.comments = ""
+    page.add_heading(title, 1)
+    for line in lines:
+        page.add_paragraph(line)
+    page.save(str(path))
 
 
 def sheet(path: Path, title: str, heading: list[str], rows: list[list], total=None) -> None:
@@ -195,4 +244,21 @@ sample(
     6_400_000, NONE,
 )
 pdf_with_script(OUT / "harlow" / "Claims history.pdf")
+bramley = OUT / "bramley"
+bramley.mkdir()
+scan(
+    bramley / "Application form.pdf", "Pike and Lowe",
+    "Commercial property and general liability application",
+    [f"{label}: {value}" for label, value in application(
+        "Bramley Garden Centers", "Garden and hardware retail stores",
+        "2027-04-05", "$4,800,000", 18, "steady").items()],
+)
+old_sheet(
+    bramley / "Locations and values.xls", "Locations",
+    [["Location", "Address", "Insured value", "Year built", "Construction", "Sprinklers"],
+     ["Madison", "12 Lake St, Madison, WI", 3_100_000, 2004, "Masonry", "Yes"],
+     ["Green Bay", "88 Harbor Ave, Green Bay, WI", 2_400_000, 2011, "Steel frame", "Yes"],
+     ["Total insured value", 5_500_000]],
+)
+word(bramley / "Claims history.docx", "Claims history, last five years", [NONE])
 print(f"Made {len(list(OUT.rglob('*.*')))} files in {OUT}")

@@ -22,6 +22,8 @@ export interface ModelRequest<T> {
   agent: string;
   system: string;
   user: string;
+  /** A file for the model to look at, page by page. Only for an agent without tools. */
+  pdf?: Buffer;
   schema: z.ZodType<T>;
   tools?: AgentTool[];
 }

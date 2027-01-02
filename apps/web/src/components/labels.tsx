@@ -3,6 +3,7 @@ import { OUTCOME_LABEL, STATUS_LABEL } from '@/lib/format';
 
 const VERDICT: Record<SampleOutcome, string> = {
   ask: 'bg-desk text-ink-soft',
+  check: 'bg-desk text-ink-soft',
   quote: 'bg-quote-tint text-quote',
   refer: 'bg-refer-tint text-refer',
   decline: 'bg-decline-tint text-decline',

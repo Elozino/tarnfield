@@ -446,6 +446,53 @@ describe('files from brokers', () => {
     expect(await get(s.id)).toMatchObject({ status: 'ready', recommendation: 'quote' });
   });
 
+  it('reads Word and older Excel files, and stops for a person to check a scan', async () => {
+    const s = await prepare('bramley');
+    const texts = s.documents.map(({ name, content }) => `${name}\n${content}`).join('\n');
+    expect(texts).toContain('Madison | 12 Lake St, Madison, WI | 3,100,000');
+    expect(texts).toContain('No claims in the last five years.');
+
+    // The agent's copy is on show, but nobody is advised on the strength of it.
+    const [scan] = s.documents.filter((d) => d.scan);
+    expect(scan).toMatchObject({ name: 'Application form.pdf', scan: { checkedBy: null } });
+    expect(scan!.content).toContain('Annual revenue: $4,800,000');
+    expect(s).toMatchObject({
+      status: 'needs_check',
+      headline: '1 scan needs a person to check',
+      recommendation: null,
+      messages: [],
+    });
+    expect(model.calls).toEqual([AGENT_NAMES.scanner, AGENT_NAMES.reader]);
+
+    const check = (who: string, documentId: string, words: string) =>
+      call(who, 'POST', `submissions/${s.id}/scans/${documentId}`, { text: words });
+    const fixed = scan!.content.replace('$4,800,000', '$4,900,000');
+    expect((await check('imran', scan!.id, fixed)).status).toBe(403);
+    expect((await check('ama', scan!.id, ' ')).status).toBe(400);
+    const notAScan = s.documents.find((d) => !d.scan)!;
+    expect((await check('ama', notAScan.id, 'x')).status).toBe(404);
+    model.calls = [];
+    expect((await check('ama', scan!.id, fixed)).status).toBe(204);
+    await drain();
+
+    const after = await get(s.id);
+    expect(after).toMatchObject({ status: 'ready', recommendation: 'quote' });
+    expect(after.preparation!.facts.scalars.annualRevenue).toMatchObject({
+      value: '4900000',
+      status: 'proven',
+    });
+    expect(after.documents.find((d) => d.scan)).toMatchObject({
+      content: fixed,
+      scan: { checkedBy: 'Ama Boateng' },
+    });
+    expect(after.events.find((e) => e.action.startsWith('Checked a scan'))).toMatchObject({
+      actor: 'Ama Boateng',
+      detail: { changed: true },
+    });
+    // The scan was not copied out, or paid for, a second time.
+    expect(model.calls).not.toContain(AGENT_NAMES.scanner);
+  });
+
   it('blocks a program that calls itself a PDF', async () => {
     const { body } = await send([{ name: 'invoice.pdf', base64: base64('MZ\u0000\u0001') }]);
     await drain();
@@ -481,6 +528,7 @@ describe('the record', () => {
       'preparations',
       'documents',
       'blocked_files',
+      'scan_texts',
       'agent_runs',
       'messages',
       'policy_records',

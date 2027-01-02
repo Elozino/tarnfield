@@ -103,6 +103,10 @@ export const CorrectFactsSchema = z.object({
 });
 export type CorrectFactsInput = z.infer<typeof CorrectFactsSchema>;
 
+/** The words of a scan, once a person has compared them with it. */
+export const CheckScanSchema = z.object({ text: text('the words in the scan', 200_000) });
+export type CheckScanInput = z.infer<typeof CheckScanSchema>;
+
 export const EmailBrokerSchema = z.object({
   subject: text('a subject', 300),
   body: text('a message', 10_000),
@@ -151,6 +155,8 @@ export interface DocumentView {
   mimeType: string | null;
   sha256: string;
   createdAt: string;
+  /** Only for a scan: who compared its words with the scan, or null while nobody has. */
+  scan: { checkedBy: string | null } | null;
 }
 export interface MessageView {
   id: string;
@@ -230,8 +236,8 @@ export interface QueueView {
   } | null;
 }
 
-/** What a sample should lead to: one of the recommendations, or an email to the broker. */
-export type SampleOutcome = Action | 'ask';
+/** What a sample should lead to: a recommendation, an email to the broker, or a check by a person. */
+export type SampleOutcome = Action | 'ask' | 'check';
 
 export interface SampleView {
   id: string;

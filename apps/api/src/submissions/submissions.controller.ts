@@ -2,6 +2,8 @@ import { Body, Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/commo
 import {
   type AddReplyInput,
   AddReplySchema,
+  type CheckScanInput,
+  CheckScanSchema,
   type CorrectFactsInput,
   CorrectFactsSchema,
   type CreateSubmissionInput,
@@ -85,6 +87,18 @@ export class SubmissionsController {
     @Body(new ZodValidationPipe(CorrectFactsSchema)) body: CorrectFactsInput,
   ) {
     return this.submissions.correct(person, id, body);
+  }
+
+  @Post(':id/scans/:documentId')
+  @HttpCode(204)
+  @Needs(Permission.workFiles)
+  checkScan(
+    @CurrentPerson() person: Person,
+    @SubmissionId() id: string,
+    @Param('documentId', new ZodValidationPipe(IdSchema)) documentId: string,
+    @Body(new ZodValidationPipe(CheckScanSchema)) body: CheckScanInput,
+  ) {
+    return this.submissions.checkScan(person, id, documentId, body);
   }
 
   @Post(':id/emails')

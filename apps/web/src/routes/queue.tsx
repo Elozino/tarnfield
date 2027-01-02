@@ -157,7 +157,7 @@ export function QueuePage({ person }: { person: Person }) {
       />
       <Group
         title="Needs a person to check"
-        note="A value to confirm, or an email to the broker to approve."
+        note="A value or a scan to check, or an email to the broker to approve."
         items={toCheck}
       />
       <Group

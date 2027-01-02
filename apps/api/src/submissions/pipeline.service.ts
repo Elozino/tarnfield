@@ -29,13 +29,12 @@ import { readDocuments } from '../agents/reading.agent.js';
 import { recommend } from '../agents/recommendation.agent.js';
 import type { ModelProvider } from '../ai/model-provider.js';
 import { type Database, InjectDb } from '../database/database.module.js';
-import { blockedFiles, corrections, documents, people, submissions } from '../database/schema.js';
+import { blockedFiles, corrections, people, submissions } from '../database/schema.js';
 import { RulesService } from '../rules/rules.service.js';
-import { DOCUMENT_TEXT } from './document-text.js';
+import type { DocumentText } from './document-text.js';
 import { AgentRunsService } from './agent-runs.service.js';
 import { type Prepared, PreparationsService } from './preparations.service.js';
-
-type DocumentText = Omit<typeof documents.$inferSelect, 'original'>;
+import { ScansService } from './scans.service.js';
 
 /** A submission once its documents have been read, on its way through the rest of the steps. */
 interface OpenFile {
@@ -66,6 +65,7 @@ export class PipelineService {
     @InjectDb() private readonly db: Database,
     private readonly agentRuns: AgentRunsService,
     private readonly preparations: PreparationsService,
+    private readonly scans: ScansService,
     private readonly rules: RulesService,
   ) {}
 
@@ -81,20 +81,21 @@ export class PipelineService {
   }
 
   private nextStep(file: OpenFile): Prepared | Promise<Prepared> {
+    // What was copied out of a scan is only as good as the copy, so that is checked first.
+    const scans = file.documents.filter(({ scan }) => scan && !scan.checkedBy);
+    if (scans.length)
+      return this.askPerson(file, counted(scans.length, 'scan needs', 'scans need'));
     const unproven = allFacts(file.facts).filter(({ status }) => status === FactStatus.unproven);
     // A person looks before anything is sent or judged on a value nobody can find in the documents.
-    if (unproven.length) return this.askPerson(file, unproven.length);
+    if (unproven.length)
+      return this.askPerson(file, counted(unproven.length, 'value needs', 'values need'));
     if (file.gaps.length) return this.askBroker(file);
     return this.advise(file);
   }
 
-  /** Step 1: an agent reads the documents, and code checks each value against them. */
+  /** Step 1: an agent copies out any scan, another reads the documents, and code checks each value against them. */
   private async read(submission: OpenFile['submission']): Promise<OpenFile> {
-    const files = await this.db
-      .select(DOCUMENT_TEXT)
-      .from(documents)
-      .where(eq(documents.submissionId, submission.id))
-      .orderBy(asc(documents.createdAt), asc(documents.id));
+    const files = await this.scans.readAll(submission.id);
     const model = this.agentRuns.modelFor({
       submissionId: submission.id,
       documentIds: files.map(({ id }) => id),
@@ -138,12 +139,12 @@ export class PipelineService {
       }));
   }
 
-  /** Step 2, when a value cannot be found in the documents: stop until a person has checked it. */
-  private askPerson(file: OpenFile, unproven: number): Prepared {
+  /** Step 2, for a scan, or a value that is not in the documents: stop until a person has checked it. */
+  private askPerson(file: OpenFile, what: string): Prepared {
     return {
       insuredName: file.insuredName,
       status: SubmissionStatus.needs_check,
-      headline: `${counted(unproven, 'value needs', 'values need')} a person to check`,
+      headline: `${what} a person to check`,
       preparation: withoutAdvice(file),
     };
   }

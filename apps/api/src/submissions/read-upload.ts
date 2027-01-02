@@ -4,13 +4,17 @@ import { BadRequestException } from '@nestjs/common';
 import type { Upload } from '@tarnfield/shared';
 import { read as readWorkbook, utils } from '@e965/xlsx';
 import readExcel, { readSheetNames } from 'read-excel-file/node';
-import { extractText, getDocumentProxy } from 'unpdf';
+import { extractText, getDocumentProxy, getResolvedPDFJS } from 'unpdf';
 import WordExtractor from 'word-extractor';
 import { findThreat } from './find-threat.js';
 import type { BlockedFile, IncomingFile } from './submissions.service.js';
 
+type PDFDocumentProxy = Awaited<ReturnType<typeof getDocumentProxy>>;
+
 const MAX_TEXT = 200_000;
 const MAX_SHEETS = 20;
+/** About what an agent can copy out in one answer. */
+const MAX_SCAN_PAGES = 10;
 const WORD_TIMEOUT_MS = 5000;
 /** How every Office file from before 2007 begins. */
 const OLD_OFFICE_START = Buffer.from([0xd0, 0xcf, 0x11, 0xe0]);
@@ -24,7 +28,8 @@ const TEXT = 'text/plain';
 
 interface Reader {
   mimeType: string;
-  read: (bytes: Buffer, name: string) => Promise<string>;
+  /** Null for a scan, which has no words until an agent has copied them out. */
+  read: (bytes: Buffer, name: string) => Promise<string | null>;
 }
 /** One for each kind of file brokers send. */
 const READERS: Record<string, Reader> = {
@@ -69,24 +74,47 @@ async function readFile({
     throw new BadRequestException(
       `${name}: use PDF, Word, Excel (.xlsx or .xls), CSV or text files.`,
     );
+  const text = await reader.read(original, name);
+  if (text === null) return { kind, name, content: '', original, mimeType: reader.mimeType };
   // Postgres text cannot hold a null character.
-  const content = (await reader.read(original, name)).replaceAll('\u0000', '').trim();
+  const content = text.replaceAll('\u0000', '').trim();
   if (!content) throw new BadRequestException(`${name} is empty.`);
   if (content.length > MAX_TEXT) throw new BadRequestException(`${name} is too long to read.`);
   return { kind, name, content, original, mimeType: reader.mimeType };
 }
 
 async function readPdf(bytes: Buffer, name: string) {
-  const pages = await getDocumentProxy(new Uint8Array(bytes))
-    .then((pdf) => extractText(pdf))
-    .catch(() => {
-      throw new BadRequestException(`${name} could not be opened as a PDF.`);
-    });
-  const text = pages.text.join('\n\n');
-  if (text.trim()) return text;
+  const { text, scanned } = await openPdf(bytes).catch(() => {
+    throw new BadRequestException(`${name} could not be opened as a PDF.`);
+  });
+  if (!scanned) return text.join('\n\n');
+  if (text.length <= MAX_SCAN_PAGES) return null;
   throw new BadRequestException(
-    `${name} is a scan with no readable text. Send a PDF with selectable text.`,
+    `${name} has scanned pages and is ${text.length} pages long. Send up to ${MAX_SCAN_PAGES} pages in each file.`,
   );
+}
+
+/** One scanned page makes it a scan: otherwise what is on that page would be missed in silence. */
+async function openPdf(bytes: Buffer): Promise<{ text: string[]; scanned: boolean }> {
+  const pdf = await getDocumentProxy(new Uint8Array(bytes));
+  const { text } = await extractText(pdf);
+  if (!text.some((page) => page.trim())) return { text, scanned: true };
+  for (const [i, page] of text.entries()) {
+    if (!page.trim() && (await hasPicture(pdf, i + 1))) return { text, scanned: true };
+  }
+  return { text, scanned: false };
+}
+
+/** Tells a scanned page from one that is only blank. */
+async function hasPicture(pdf: PDFDocumentProxy, page: number): Promise<boolean> {
+  const { OPS } = await getResolvedPDFJS();
+  const pictures: number[] = [
+    OPS.paintImageXObject,
+    OPS.paintInlineImageXObject,
+    OPS.paintImageMaskXObject,
+  ];
+  const { fnArray } = await (await pdf.getPage(page)).getOperatorList();
+  return fnArray.some((operation) => pictures.includes(operation));
 }
 
 const notExcel = (name: string) =>
@@ -154,7 +182,7 @@ async function readWord(bytes: Buffer, name: string) {
     .join('\n\n');
   if (text) return text;
   throw new BadRequestException(
-    `${name} has no words in it, only pictures at most. Send a PDF with selectable text.`,
+    `${name} has no words in it, only pictures at most. Send it as a PDF.`,
   );
 }
 
