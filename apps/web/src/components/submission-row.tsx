@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { age, shortDay, usd } from '@/lib/format';
 import { ARRIVES, delay } from './frame';
-import { StatusText, Verdict } from './labels';
+import { LateText, StatusText, Verdict } from './labels';
 
 /** One submission in a list. `note` is the line in the middle. */
 export function SubmissionRow({
@@ -47,6 +47,7 @@ export function SubmissionRow({
           )}
           {item.startDate && <span>Starts {shortDay(item.startDate)}</span>}
           <span>{age(item.receivedAt)}</span>
+          {item.isLate && <LateText />}
         </span>
       </Link>
     </li>

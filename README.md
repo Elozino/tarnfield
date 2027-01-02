@@ -165,6 +165,7 @@ packages/shared        what both sides agree on, with no AI and no database
   src/schemas          request and response shapes (zod)
   src/authority.ts     who can approve what
   src/permissions.ts   what each role can see and do
+  src/waiting.ts       when a file has waited too long
   src/checks.ts        the appetite guide
   src/grounding.ts     proving a value against its document
 apps/api/src           one folder per feature
@@ -193,7 +194,7 @@ We put five questions to Dana Whitfield, Head of Underwriting Operations. Her an
 | The guide is a 22-page PDF, updated every quarter, covering **industries, building types and states**                                                                     | Checks all three, and keeps a version of the rules with every change                                                                        |
 | Keying takes about 45 minutes. **Four in ten arrive incomplete**, usually missing claims history or building details, and values often conflict between form and schedule | Finds missing details and conflicting values before an underwriter opens the file                                                           |
 | **A person should approve anything sent to a broker**                                                                                                                     | Has the agent draft, and a person read and send. The email that goes with a decision is shown next to it                                    |
-| Work is done oldest first, but underwriters would like to see the **policy start date and broker**                                                                        | Shows both in the queue, and can put the soonest start first                                                                                |
+| Work is done oldest first, but underwriters would like to see the **policy start date and broker**                                                                        | Shows both in the queue, can put the soonest start first, and warns when a file has waited too long                                         |
 | The policy system has an API that can create and read records                                                                                                             | Creates a record when a person quotes or declines                                                                                           |
 | Reviewers pick files at random and ask what we had and why we decided. Today that is free text                                                                            | Keeps the files, the advice, the decision and the reason together. The record downloads as one file, with the words of every document in it |
 
@@ -243,6 +244,16 @@ Dana had no answer on these, and asked what we would assume.
 
 **Assumption:** Every quote, decline and referral needs a written reason, and so does going against the recommendation. Nothing is deleted. Compliance should set how long records are kept.
 
+### 8. When a file has waited too long
+
+**Assumption:** After two working days without our next step, counted from the broker's last email. The queue and the file then say "Waiting too long". Time spent waiting for the broker does not count.
+
+**Why:** A first response takes three working days on average today, so this leaves a day to act before the file is as slow as now.
+
+**Effect:** The warning is on the page. It does not send an email to anyone. Weekends do not count, but public holidays do, so it can come early.
+
+**To confirm:** Tarnfield should set the number of days. It is one line in `waiting.ts`.
+
 ## Stand-ins
 
 - **Inbox:** the Inbox page takes the place of the shared mailbox.
@@ -262,4 +273,3 @@ Dana had no answer on these, and asked what we would assume.
 - Scanned PDFs. A PDF needs selectable text, and we say so when it has none.
 - Older Excel files (.xls) and Word documents.
 - Connections to a real mailbox and policy system.
-- Alerts when a file waits too long.

@@ -135,6 +135,20 @@ test('the queue can show the soonest start date first', async ({ page }) => {
   expect(days).toEqual(days.toSorted((one, other) => one - other));
 });
 
+test('warns about files that have waited too long', async ({ page }) => {
+  await signIn(page, 'Leon Fisk');
+  await openSample(page, 'orrin');
+  await page.route('**/api/submissions', async (route) => {
+    const response = await route.fetch();
+    const queue = await response.json();
+    const items = queue.items.map((item: object, i: number) => ({ ...item, isLate: i === 0 }));
+    await route.fulfill({ json: { ...queue, items } });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('1 file has waited more than 2 working days');
+  await expect(page.getByRole('listitem').getByText('Waiting too long')).toHaveCount(1);
+});
+
 test('an underwriter can decline a small file the guide says no to', async ({ page }) => {
   await signIn(page, 'Leon Fisk');
   await openSample(page, 'brightwick');

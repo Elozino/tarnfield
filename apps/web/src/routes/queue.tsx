@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   can,
+  LATE_AFTER_WORKING_DAYS,
   LEVEL,
   Permission,
   type Person,
@@ -15,10 +16,10 @@ import { Link } from 'react-router';
 import { SECONDARY_BUTTON } from '@/components/buttons';
 import { PageFailure } from '@/components/failure';
 import { RADIO } from '@/components/form';
-import { LIST, Page, Problem, SHEET } from '@/components/frame';
+import { LIST, Notice, Page, Problem, SHEET } from '@/components/frame';
 import { QueueSkeleton } from '@/components/loading';
 import { SubmissionRow } from '@/components/submission-row';
-import { duration } from '@/lib/format';
+import { duration, plural } from '@/lib/format';
 import { queueQuery } from '@/lib/queries';
 
 /** An underwriter sees what underwriters hold; more senior people see what was passed to them. */
@@ -102,6 +103,15 @@ function Group({ title: name, note, items }: { title: string; note: string; item
   );
 }
 
+/** Says it once at the top, because a long list hides what is late further down. */
+const LateFiles = ({ count }: { count: number }) =>
+  count > 0 && (
+    <Notice>
+      {plural(count, 'file')} {count === 1 ? 'has' : 'have'} waited more than{' '}
+      {plural(LATE_AFTER_WORKING_DAYS, 'working day')} for us. Look for “Waiting too long”.
+    </Notice>
+  );
+
 const Empty = ({ canAdd }: { canAdd: boolean }) => (
   <div className={SHEET}>
     <p>Nothing is waiting. New submissions appear here as they arrive.</p>
@@ -133,6 +143,7 @@ export function QueuePage({ person }: { person: Person }) {
     <Page title={title(person, mine.length, toCheck.length)}>
       {stats && <Stats stats={stats} />}
       <Problem error={error} />
+      <LateFiles count={items.filter(({ isLate }) => isLate).length} />
       {items.length > 1 && <OrderPicker order={order} onChange={setOrder} />}
       {items.length === 0 && <Empty canAdd={can(person.role, Permission.workFiles)} />}
       <Group

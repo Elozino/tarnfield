@@ -23,7 +23,7 @@ import { AppModule } from '../src/app.module.js';
 import { verifyChain } from '../src/audit/audit-log.js';
 import { validateEnv } from '../src/config/env.js';
 import { type Database, DB } from '../src/database/database.module.js';
-import { auditEvents, jobs, submissions } from '../src/database/schema.js';
+import { auditEvents, documents, jobs, submissions } from '../src/database/schema.js';
 import { SubmissionsWorker } from '../src/submissions/submissions.worker.js';
 
 const PASSWORD = process.env.DEMO_PASSWORD;
@@ -358,6 +358,42 @@ describe('deciding', () => {
     ]);
     expect(all.map((r) => r.status).toSorted((a, b) => a - b)).toEqual([204, 409, 409]);
     expect((await get(s.id)).decisions.length).toBe(1);
+  });
+});
+
+describe('waiting', () => {
+  const DAY_MS = 86_400_000;
+  /** Moves what the broker sent into the past, which the app itself can never do. */
+  const sentDaysAgo = (id: string, days: number) =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`alter table documents disable trigger all`);
+      await tx
+        .update(documents)
+        .set({ createdAt: new Date(Date.now() - days * DAY_MS) })
+        .where(eq(documents.submissionId, id));
+      await tx.execute(sql`alter table documents enable trigger all`);
+    });
+  const isLateInQueue = async (id: string) =>
+    ((await call('leon', 'GET', 'submissions')).body.items as QueueItem[]).find(
+      (item) => item.id === id,
+    )?.isLate;
+
+  it('warns when a broker has waited too long for us, until we act or they write again', async () => {
+    const s = await prepare('delmar');
+    expect(s.isLate).toBe(false);
+    await sentDaysAgo(s.id, 7);
+    expect((await get(s.id)).isLate).toBe(true);
+    expect(await isLateInQueue(s.id)).toBe(true);
+
+    // Now the next step is the broker's.
+    const email = { subject: 'A few details', body: 'When were these built?' };
+    await call('ama', 'POST', `submissions/${s.id}/emails`, email);
+    expect(await isLateInQueue(s.id)).toBe(false);
+
+    // Their reply starts the wait again, however old the file is.
+    await call('ama', 'POST', `samples/replies/${s.id}`);
+    await drain();
+    expect(await get(s.id)).toMatchObject({ status: 'ready', isLate: false });
   });
 });
 

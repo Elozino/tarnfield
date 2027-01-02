@@ -190,6 +190,8 @@ export interface QueueItem {
   subject: string;
   status: SubmissionStatus;
   receivedAt: string;
+  /** The broker has waited too long for our next step. */
+  isLate: boolean;
   assignedRole: DecidingRole;
   recommendation: Action | null;
   /** What the property is worth in total, which decides who can quote it. */

@@ -3,6 +3,7 @@ import {
   can,
   isClosed,
   isOpenForDecision,
+  LATE_AFTER_WORKING_DAYS,
   Permission,
   type Person,
   ROLE_LABEL,
@@ -25,7 +26,7 @@ import { History } from '@/components/submission/history';
 import { Progress } from '@/components/submission/progress';
 import type { Passage, Source } from '@/components/submission/source';
 import { api } from '@/lib/api';
-import { day, usd, when } from '@/lib/format';
+import { day, plural, usd, when } from '@/lib/format';
 import { submissionQuery, useAction } from '@/lib/queries';
 
 const Heading = ({ submission }: { submission: SubmissionDetail }) => (
@@ -123,6 +124,11 @@ export function SubmissionPage({ person }: { person: Person }) {
       <div className="w-full max-w-200 justify-self-end px-4 pt-10 pb-16 sm:px-8">
         <Heading submission={submission} />
         <Problem error={error} />
+        {submission.isLate && (
+          <Notice>
+            The broker has waited more than {plural(LATE_AFTER_WORKING_DAYS, 'working day')} for us.
+          </Notice>
+        )}
         {submission.blockedFiles.map(({ id: fileId, name, threat }) => (
           <Notice key={fileId}>
             We blocked {name}. It {threat}, which is how viruses travel. We did not open it or keep

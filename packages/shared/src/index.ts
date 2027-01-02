@@ -12,5 +12,6 @@ export * from './buildings.js';
 export * from './facts.js';
 export * from './notices.js';
 export * from './states.js';
+export * from './waiting.js';
 export * from './grounding.js';
 export * from './checks.js';

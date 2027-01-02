@@ -4,6 +4,8 @@ import {
   can,
   DocumentKind,
   guideResult,
+  isWaitingForUs,
+  lateFrom,
   Permission,
   type QueueItem,
   type QueueView,
@@ -22,6 +24,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  max,
   notInArray,
   or,
   sql,
@@ -50,6 +53,8 @@ const iso = <T extends { createdAt: Date }>(row: T) => ({
   createdAt: row.createdAt.toISOString(),
 });
 
+/** What a broker writes: their first email, and any reply. */
+const FROM_BROKER = [DocumentKind.email, DocumentKind.reply];
 const CLOSED = [SubmissionStatus.quoted, SubmissionStatus.declined];
 const authorityOf = ({ insuredValue, checks }: typeof preparations.$inferSelect, rules: Rules) =>
   authorityFor({ insuredValue, guide: guideResult(checks) }, rules);
@@ -74,6 +79,7 @@ export class SubmissionQueriesService {
         ),
       )
       .orderBy(preparations.submissionId, desc(preparations.version));
+    const late = await this.lateFiles(rows);
     // Under today's rules, which are the ones a decision is checked against.
     const { rules } = await this.rules.current();
     const bySubmission = new Map(
@@ -90,6 +96,7 @@ export class SubmissionQueriesService {
         subject: submission.subject,
         status: submission.status,
         receivedAt: submission.receivedAt.toISOString(),
+        isLate: late.has(submission.id),
         assignedRole: submission.assignedRole,
         headline: submission.headline,
         recommendation: preparation?.recommendation ?? null,
@@ -101,6 +108,19 @@ export class SubmissionQueriesService {
             : null,
       });
     });
+  }
+
+  /** Files where the broker's last email has gone without our next step for too long. */
+  private async lateFiles(rows: (typeof submissions.$inferSelect)[]): Promise<Set<string>> {
+    const waiting = rows.filter(({ status }) => isWaitingForUs(status)).map(({ id }) => id);
+    if (!waiting.length) return new Set();
+    const lastEmails = await this.db
+      .select({ id: documents.submissionId, at: max(documents.createdAt) })
+      .from(documents)
+      .where(and(inArray(documents.submissionId, waiting), inArray(documents.kind, FROM_BROKER)))
+      .groupBy(documents.submissionId);
+    const now = new Date();
+    return new Set(lastEmails.flatMap(({ id, at }) => (at && lateFrom(at) <= now ? [id] : [])));
   }
 
   /** Files already in approval come first, then complete ones, oldest first. */
