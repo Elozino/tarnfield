@@ -33,7 +33,7 @@ const HINTS_AT_DECISION =
   /\b(we (can|will|are able to|are happy to) (quote|offer|cover|insure)|declin|approved|pre-?approv)/;
 const NAMES_A_PRICE = /\$\s?\d|\b(usd|dollars|premium of)\b/;
 
-/** An agent's email goes out by itself only if it passes these. Otherwise a person looks at it first. */
+/** What to check first in an agent's draft, shown above it. Null if nothing stands out. A person always sends it. */
 export function emailProblem(email: { subject: string; body: string }, gaps: Gap[]): string | null {
   const text = `${email.subject}\n${email.body}`.toLowerCase();
   const missed = gaps.filter((g) => !text.includes(g.label.toLowerCase()));
