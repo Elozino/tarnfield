@@ -76,6 +76,21 @@ export function age(iso: string) {
   return seconds < MINUTE ? 'just arrived' : `${duration(seconds)} old`;
 }
 
+/**
+ * How often people went along with the agents. Not “matched”: a senior person who closes a file that
+ * was recommended for referral counts too. Null before the first decision.
+ */
+export function agreement(agreed: number, decisions: number) {
+  if (decisions === 0) return null;
+  const advice = 'what the AI agents recommended';
+  if (decisions === 1)
+    return `Across the team, the one decision so far ${agreed ? 'followed' : 'went against'} ${advice}.`;
+  let share = `${agreed} of ${decisions}`;
+  if (agreed === 0) share = `none of the ${decisions}`;
+  if (agreed === decisions) share = decisions === 2 ? 'both' : `all ${decisions}`;
+  return `Across the team, ${share} decisions so far followed ${advice}.`;
+}
+
 export function factValue(fact: Fact) {
   if (MONEY_FIELDS.includes(fact.field)) return usd(Number(fact.value));
   return fact.field === ScalarField.effectiveDate ? day(fact.value) : fact.value;

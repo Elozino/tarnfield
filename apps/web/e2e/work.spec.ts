@@ -320,3 +320,27 @@ test('Records shows what was done, and All files where each file is', async ({ p
   await page.getByRole('link', { name: 'Thornbury Adhesives' }).first().click();
   await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
 });
+
+test('the team’s agreement with the agents is on All files, not on a queue', async ({ page }) => {
+  await signIn(page, 'Leon Fisk');
+  await openSample(page, 'thornbury');
+  await decide(page, 'Decline', 'Chemicals are on the list we decline.');
+  await expect(page.getByRole('heading', { name: 'Declined' })).toBeVisible();
+  const line = page.getByText(/^Across the team, .+ the AI agents recommended\.$/);
+  const people: [string, number][] = [
+    ['Ama Boateng', 0],
+    ['Leon Fisk', 0],
+    ['Victor Osei', 1],
+    ['Helen Marsh', 1],
+    ['Imran Qureshi', 1],
+  ];
+  for (const [name, lines] of people) {
+    await signIn(page, name);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/waiting for you|Queue/);
+    await expect(page.getByText(/^\d+ closed$/)).toHaveCount(lines);
+    await expect(page.getByText(/recommendations|agents recommended/)).toHaveCount(0);
+    await page.getByRole('link', { name: 'All files', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Everyone/ })).toBeVisible();
+    await expect(line).toHaveCount(lines);
+  }
+});

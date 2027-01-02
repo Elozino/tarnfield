@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  can,
   type Desk,
   DESK_LABEL,
   DeskSchema,
   desksSeenBy,
+  Permission,
   type Person,
   type QueueItem,
 } from '@tarnfield/shared';
@@ -12,7 +14,8 @@ import { PageFailure } from '@/components/failure';
 import { LIST, Page, Problem } from '@/components/frame';
 import { RowsSkeleton } from '@/components/loading';
 import { SubmissionRow } from '@/components/submission-row';
-import { allFilesQuery } from '@/lib/queries';
+import { agreement } from '@/lib/format';
+import { allFilesQuery, queueQuery } from '@/lib/queries';
 
 const CHIP =
   'inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-btn bg-sheet px-3.5 inset-ring inset-ring-control hover:inset-ring-ink aria-pressed:bg-ink aria-pressed:text-ground';
@@ -62,6 +65,13 @@ function DeskPicker({
   );
 }
 
+/** The whole team’s decisions, so it sits with the whole team’s files and not on one person’s queue. */
+function Agreement() {
+  const { data } = useQuery(queueQuery);
+  const text = data?.stats && agreement(data.stats.agreed, data.stats.decisions);
+  return text ? <p className="text-soft">{text}</p> : null;
+}
+
 /** Every file and who has the next step, for anyone who wants the whole picture. */
 export function FilesPage({ person }: { person: Person }) {
   const { data: items, error, refetch } = useQuery(allFilesQuery);
@@ -77,6 +87,7 @@ export function FilesPage({ person }: { person: Person }) {
   return (
     <Page title="All files" lead="Every submission, how far it has come and who has the next step.">
       <Problem error={error} />
+      {can(person.role, Permission.seeResults) && <Agreement />}
       {!items && <RowsSkeleton />}
       {items && (
         <DeskPicker

@@ -65,15 +65,6 @@ const Stats = ({ stats }: { stats: NonNullable<QueueView['stats']> }) => (
     <span>
       <Strong>{stats.decided}</Strong> closed
     </span>
-    {stats.decisions > 0 && (
-      <span>
-        People agreed with{' '}
-        <Strong>
-          {stats.agreed} of {stats.decisions}
-        </Strong>{' '}
-        recommendations
-      </span>
-    )}
   </p>
 );
 
