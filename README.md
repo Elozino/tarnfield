@@ -111,7 +111,7 @@ The limits still apply to the last two rows: a file with a reason to refer goes 
 - **Each role sees and does only what its work needs.** One list (`permissions.ts`) sets it, the server enforces it, and the Guide page shows it. What a role may not see never leaves the server.
 - **Approval limits are enforced on the server.** Blocked attempts are recorded.
 - **Values are proven.** A value whose quote is not in the document, or whose number is not in the quote, stops the file until a person checks it.
-- **Every file is checked before it is opened.** One with a script, a macro, a hidden file, a program in disguise or a lock is turned away: it is not read and not kept, and the broker is asked for a clean copy.
+- **Every file is checked before it is opened.** One with a script, a macro, a hidden file, a program in disguise, a link that fetches something or a lock is turned away: it is not read and not kept, and the broker is asked for a clean copy.
 - **Broker documents are treated as untrusted.** A sample contains hidden instructions for the AI. Even if an agent were fooled, it still could not decide anything.
 - **Records are add-only.** The database refuses edits and deletions, and each entry is sealed to the one before it, so tampering shows. This does not stop someone with full database control from rebuilding the whole chain. For that, a copy of the latest seal should be kept somewhere else.
 - **Nothing is sent late or lost quietly.** A decision made offline is refused at once, never held and sent later. If the connection drops while saving, the page shows what was really saved.
@@ -170,7 +170,7 @@ packages/shared        what both sides agree on, with no AI and no database
   src/grounding.ts     proving a value against its document
 apps/api/src           one folder per feature
   agents               the four agents and their prompts
-  submissions          the file check, the pipeline step by step, the worker, decisions
+  submissions          reading and checking files, the pipeline step by step, the worker, decisions
   audit, records       the sealed record
   rules, auth, ai, database, samples
 apps/api/samples       the sample brokers' PDFs and spreadsheets
@@ -265,11 +265,11 @@ Dana had no answer on these, and asked what we would assume.
 
 - **One server.** The count of wrong passwords is kept in that server's memory, and the worker looks for new jobs only on the server that received them. Several servers would need both in the database.
 - **The file check is not an antivirus engine.** It turns away what viruses travel in, and does not know them by name. Some honest forms contain scripts, and those brokers are asked for a plain copy too. Tarnfield's own virus scanner should sit in front of the mailbox.
+- **Word files are read as words only.** Tables, headers, text boxes, notes and comments are included. Pictures and ticked form boxes are not. A Word file with no words in it is refused.
 - **The daily limit is approximate.** Agents working at the same moment can go over it by a few runs.
 - **An agent's answer is reused** when the same question comes up again for the same submission, so trying again after a failure does not pay for work already done.
 
 ## Not finished
 
 - Scanned PDFs. A PDF needs selectable text, and we say so when it has none.
-- Older Excel files (.xls) and Word documents.
 - Connections to a real mailbox and policy system.

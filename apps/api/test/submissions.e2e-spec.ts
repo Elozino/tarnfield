@@ -453,7 +453,8 @@ describe('files from brokers', () => {
   });
 
   it.each([
-    ['notes.docx', 'x', 'use PDF, Excel'],
+    ['photo.jpg', 'x', 'use PDF, Word, Excel'],
+    ['broken.docx', 'x', 'could not be opened as a Word document'],
     ['broken.pdf', 'x', 'could not be opened as a PDF'],
     ['broken.xlsx', 'x', 'could not be opened as an Excel file'],
     ['empty.txt', ' ', 'is empty'],

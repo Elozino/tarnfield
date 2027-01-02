@@ -18,7 +18,12 @@ interface Created {
   id: string;
 }
 const EMPTY = { brokerName: '', brokerEmail: '', subject: '', body: '' };
-const TYPE: Record<string, string> = { '.pdf': 'PDF', '.xlsx': 'Excel' };
+const TYPE: Record<string, string> = {
+  '.pdf': 'PDF',
+  '.xlsx': 'Excel',
+  '.xls': 'Excel',
+  '.docx': 'Word',
+};
 
 function useOpenSubmission() {
   const navigate = useNavigate();

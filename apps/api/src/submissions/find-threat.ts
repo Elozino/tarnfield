@@ -1,5 +1,5 @@
 import { inflateSync } from 'node:zlib';
-import { unzipSync } from 'fflate';
+import { threatInOfficeZip, threatInOldOffice } from './find-office-threat.js';
 
 /**
  * Looks for the ways a document can carry a virus, before anything opens it. It is strict on
@@ -27,8 +27,8 @@ export function findThreat(bytes: Buffer): string | null {
   if (PROGRAMS.some((start) => text.startsWith(start))) return 'is a program, not a document';
   if (text.includes(EICAR)) return 'contains a known virus signature';
   if (text.slice(0, 1024).includes(STARTS.pdf)) return threatInPdf(text);
-  if (text.startsWith(STARTS.office)) return 'is locked or too old to be checked';
-  if (text.startsWith(STARTS.zip)) return threatInSpreadsheet(bytes);
+  if (text.startsWith(STARTS.office)) return threatInOldOffice(bytes);
+  if (text.startsWith(STARTS.zip)) return threatInOfficeZip(bytes, MAX_UNPACKED);
   return null;
 }
 
@@ -75,31 +75,4 @@ function unpack(packed: Buffer, limit: number): string | typeof TOO_LARGE {
     // Anything else is a picture or a font, packed another way.
     return isTooLarge ? TOO_LARGE : '';
   }
-}
-
-const SPREADSHEET_THREATS: [RegExp, string][] = [
-  [/vbaProject|macrosheets|dialogsheets/i, 'contains a macro'],
-  [/embeddings\/|oleObject|activeX/i, 'has another file hidden inside it'],
-  [/externalLinks\//i, 'pulls in data from somewhere else'],
-  [/\.(exe|dll|js|vbs|bat|cmd|scr|ps1|jar)$/i, 'has a program hidden inside it'],
-];
-
-function threatInSpreadsheet(bytes: Buffer): string | null {
-  const names: string[] = [];
-  let unpacked = 0;
-  try {
-    // Only reads the list of what is inside. Nothing is unpacked.
-    unzipSync(bytes, {
-      filter: ({ name, originalSize }) => {
-        names.push(name);
-        unpacked += originalSize;
-        return false;
-      },
-    });
-  } catch {
-    return 'is damaged, so it cannot be checked';
-  }
-  if (unpacked > MAX_UNPACKED) return UNPACKS_TOO_LARGE;
-  const threat = SPREADSHEET_THREATS.find(([pattern]) => names.some((name) => pattern.test(name)));
-  return threat?.[1] ?? null;
 }
