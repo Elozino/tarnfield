@@ -53,7 +53,7 @@ jobs:
           curl --fail --silent --cookie-jar cookies --json \
             '{"email":"leon@tarnfield.example","password":"tarnfield-demo"}' \
             http://localhost:3000/api/session
-          curl --fail --silent --cookie cookies http://localhost:3000/api/submissions |
-            jq --exit-status '.items | length == 20'
+          curl --fail --silent --cookie cookies http://localhost:3000/api/submissions/all |
+            jq --exit-status 'length == 20'
       - if: failure()
         run: docker compose logs

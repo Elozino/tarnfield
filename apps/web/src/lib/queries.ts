@@ -27,6 +27,11 @@ export const queueQuery = queryOptions({
   // A page that never loaded waits for “Try again”, so it does not flicker.
   refetchInterval: ({ state }) => state.data && 3000,
 });
+export const allFilesQuery = queryOptions({
+  queryKey: ['submissions', 'all'],
+  queryFn: () => api.get<QueueItem[]>('submissions/all'),
+  refetchInterval: ({ state }) => state.data && 3000,
+});
 export const submissionQuery = (id: string) =>
   queryOptions({
     queryKey: ['submissions', id],

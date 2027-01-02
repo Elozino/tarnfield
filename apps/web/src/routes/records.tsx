@@ -66,7 +66,12 @@ export function RecordsPage() {
       {data && data.length > 0 && (
         <ul className={LIST}>
           {data.map((item) => (
-            <SubmissionRow key={item.id} item={item} note={`Received ${when(item.receivedAt)}`} />
+            <SubmissionRow
+              key={item.id}
+              item={item}
+              note={`Received ${when(item.receivedAt)}`}
+              showDesk
+            />
           ))}
         </ul>
       )}

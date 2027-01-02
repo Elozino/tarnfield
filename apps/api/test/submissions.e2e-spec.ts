@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
+  isClosed,
   LocationField,
   type QueueItem,
+  type QueueView,
   type SubmissionDetail,
   SubmissionStatus,
 } from '@tarnfield/shared';
@@ -431,7 +433,7 @@ describe('waiting', () => {
       await tx.execute(sql`alter table documents enable trigger all`);
     });
   const isLateInQueue = async (id: string) =>
-    ((await call('leon', 'GET', 'submissions')).body.items as QueueItem[]).find(
+    ((await call('leon', 'GET', 'submissions/all')).body as QueueItem[]).find(
       (item) => item.id === id,
     )?.isLate;
 
@@ -645,7 +647,9 @@ describe('what each role can see', () => {
       authority: null,
     });
     expect(before.body.preparation.facts).toEqual(s.preparation!.facts);
-    const { items } = (await call('ama', 'GET', 'submissions')).body;
+    const items = (await call('ama', 'GET', 'submissions/all')).body as QueueItem[];
+    // Nor which underwriter it needs, which would say as much.
+    expect(items.find(({ id }) => id === s.id)?.desk).toBe('deciders');
     for (const sent of [before.body, items]) {
       expect(JSON.stringify(sent)).not.toContain(summary);
       expect(JSON.stringify(sent)).not.toContain('Recommended');
@@ -682,12 +686,42 @@ describe('access and rules', () => {
     expect(await signIn(' Leon@Tarnfield.example ', PASSWORD)).toBe(204);
   });
   it('shows nothing without signing in, and rejects a forged session', async () => {
-    for (const p of ['submissions', 'records', 'rules', 'samples', 'records/check'])
+    for (const p of [
+      'submissions',
+      'submissions/all',
+      'records',
+      'rules',
+      'samples',
+      'records/check',
+    ])
       expect((await call(null, 'GET', p)).status, p).toBe(401);
     const forged = await fetch(`${base}/api/submissions`, {
       headers: { cookie: `tarnfield_session=helen.${Date.now() + 1e6}.abc` },
     });
     expect(forged.status).toBe(401);
+  });
+  it('gives each role only its own files, and everyone the whole list', async () => {
+    const ids = {
+      ama: (await prepare('larkspur')).id,
+      leon: (await prepare('ainsley')).id,
+      victor: (await prepare('stonebridge')).id,
+      helen: (await prepare('ironwood')).id,
+    };
+    for (const [who, own] of Object.entries(ids)) {
+      const { items, elsewhere } = (await call(who, 'GET', 'submissions')).body as QueueView;
+      const all = (await call(who, 'GET', 'submissions/all')).body as QueueItem[];
+      const listed = items.map(({ id }) => id);
+      expect(Object.values(ids).filter((id) => listed.includes(id))).toEqual([own]);
+      expect(new Set(items.map(({ desk }) => desk)).size).toBe(1);
+      expect(all.map(({ id }) => id)).toEqual(expect.arrayContaining(Object.values(ids)));
+      expect(items.length + elsewhere).toBe(all.filter(({ status }) => !isClosed(status)).length);
+    }
+    expect((await call('imran', 'GET', 'submissions')).body.items).toEqual([]);
+    // A referral moves it to whoever was asked.
+    const s = await get(ids.leon);
+    await decide('leon', s, { action: 'refer', referTo: 'cuo' });
+    const { items } = (await call('helen', 'GET', 'submissions')).body as QueueView;
+    expect(items.map(({ id }) => id)).toContain(ids.leon);
   });
   it('puts files in approval first, then complete ones, oldest first', async () => {
     const { body } = await call('leon', 'GET', 'submissions');

@@ -3,6 +3,7 @@ import { type Action, ActionSchema, type Check, type Finding } from './checks.js
 import { ReasonSchema } from './common.js';
 import type { Gap, PreparedFacts } from './facts.js';
 import type { Authority } from '../authority.js';
+import type { Desk } from '../desks.js';
 import { type DecidingRole, DecidingRoleSchema, type Role } from './people.js';
 
 export const SubmissionStatusSchema = z.enum([
@@ -199,6 +200,8 @@ export interface QueueItem {
   /** The broker has waited too long for our next step. */
   isLate: boolean;
   assignedRole: DecidingRole;
+  /** Who has the next step now. */
+  desk: Desk;
   recommendation: Action | null;
   /** What the property is worth in total, which decides who can quote it. */
   insuredValue: number | null;
@@ -226,7 +229,10 @@ export interface SubmissionDetail extends QueueItem {
 }
 
 export interface QueueView {
+  /** Only what this person’s role has to do next. */
   items: QueueItem[];
+  /** Open files that are with someone else. */
+  elsewhere: number;
   /** Only for roles that may see how the team is doing. */
   stats: {
     firstResponseSeconds: number | null;

@@ -2,18 +2,16 @@ import { useQuery } from '@tanstack/react-query';
 import {
   can,
   LATE_AFTER_WORKING_DAYS,
-  LEVEL,
   Permission,
   type Person,
   type QueueItem,
   type QueueView,
   Role,
   ROLE_LABEL,
-  SubmissionStatus,
 } from '@tarnfield/shared';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
-import { SECONDARY_BUTTON } from '@/components/buttons';
+import { SECONDARY_BUTTON, TEXT_LINK } from '@/components/buttons';
 import { PageFailure } from '@/components/failure';
 import { RADIO } from '@/components/form';
 import { LIST, Notice, Page, Problem, SHEET } from '@/components/frame';
@@ -22,15 +20,8 @@ import { SubmissionRow } from '@/components/submission-row';
 import { duration, plural } from '@/lib/format';
 import { queueQuery } from '@/lib/queries';
 
-/** An underwriter sees what underwriters hold; more senior people see what was passed to them. */
-const isFor = (person: Person, item: QueueItem) =>
-  LEVEL[person.role] > 0 && person.role === item.assignedRole;
-
-function title(person: Person, waiting: number, toCheck: number) {
-  if (waiting) return `${waiting} ${waiting === 1 ? 'file is' : 'files are'} waiting for you`;
-  if (person.role === Role.assistant && toCheck) return `${toCheck} to check`;
-  return 'Queue';
-}
+const title = (waiting: number) =>
+  waiting ? `${waiting} ${waiting === 1 ? 'file is' : 'files are'} waiting for you` : 'Queue';
 
 const Order = { oldest: 'oldest', start: 'start' } as const;
 type Order = (typeof Order)[keyof typeof Order];
@@ -86,23 +77,6 @@ const Stats = ({ stats }: { stats: NonNullable<QueueView['stats']> }) => (
   </p>
 );
 
-function Group({ title: name, note, items }: { title: string; note: string; items: QueueItem[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section className="mb-9">
-      <h2 className="mb-0">
-        {name} <span className="font-medium text-soft">{items.length}</span>
-      </h2>
-      <p className="text-soft">{note}</p>
-      <ul className={LIST}>
-        {items.map((item, i) => (
-          <SubmissionRow key={item.id} item={item} note={item.headline} place={i} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /** Says it once at the top, because a long list hides what is late further down. */
 const LateFiles = ({ count }: { count: number }) =>
   count > 0 && (
@@ -112,10 +86,14 @@ const LateFiles = ({ count }: { count: number }) =>
     </Notice>
   );
 
-const Empty = ({ canAdd }: { canAdd: boolean }) => (
+const Empty = ({ role }: { role: Role }) => (
   <div className={SHEET}>
-    <p>Nothing is waiting. New submissions appear here as they arrive.</p>
-    {canAdd && (
+    <p>
+      {role === Role.compliance
+        ? 'Compliance reads every file and decides none, so nothing waits here.'
+        : 'Nothing is waiting for you. Your files appear here as they need you.'}
+    </p>
+    {can(role, Permission.workFiles) && (
       <Link to="/inbox" className={SECONDARY_BUTTON}>
         Add a submission
       </Link>
@@ -123,58 +101,46 @@ const Empty = ({ canAdd }: { canAdd: boolean }) => (
   </div>
 );
 
+/** The same page for every role. Only the files on it differ: each role gets its own. */
 export function QueuePage({ person }: { person: Person }) {
   const { data, error, refetch } = useQuery(queueQuery);
   const [order, setOrder] = useState<Order>(Order.oldest);
   if (!data)
     return error ? <PageFailure error={error} onRetry={() => void refetch()} /> : <QueueSkeleton />;
 
-  const { stats } = data;
+  const { stats, elsewhere } = data;
   const items = order === Order.start ? data.items.toSorted(byStart) : data.items;
-  const withStatus = (...statuses: SubmissionStatus[]) =>
-    items.filter((item) => statuses.includes(item.status));
-  const open = withStatus(SubmissionStatus.in_approval, SubmissionStatus.ready);
-  const mine = open.filter((item) => isFor(person, item));
-  const others = open.filter((item) => !isFor(person, item));
-  const holders = [...new Set(others.map((item) => ROLE_LABEL[item.assignedRole]))];
-  const toCheck = withStatus(SubmissionStatus.needs_check, SubmissionStatus.failed);
 
   return (
-    <Page title={title(person, mine.length, toCheck.length)}>
+    <Page title={title(items.length)}>
       {stats && <Stats stats={stats} />}
       <Problem error={error} />
       <LateFiles count={items.filter(({ isLate }) => isLate).length} />
       {items.length > 1 && <OrderPicker order={order} onChange={setOrder} />}
-      {items.length === 0 && <Empty canAdd={can(person.role, Permission.workFiles)} />}
-      <Group
-        title="Waiting for you"
-        note={
-          order === Order.start
-            ? 'The soonest start date first.'
-            : 'Files already in approval first, then complete ones, oldest first.'
-        }
-        items={mine}
-      />
-      <Group
-        title="Needs a person to check"
-        note="A value or a scan to check, or an email to the broker to approve."
-        items={toCheck}
-      />
-      <Group
-        title={mine.length ? 'With someone else' : 'Ready for a decision'}
-        note={`Held by: ${holders.join(', ')}.`}
-        items={others}
-      />
-      <Group
-        title="Being prepared"
-        note="The agents are reading these now."
-        items={withStatus(SubmissionStatus.preparing)}
-      />
-      <Group
-        title="Waiting for the broker"
-        note="These join the queue when the missing details arrive."
-        items={withStatus(SubmissionStatus.needs_info)}
-      />
+      {items.length === 0 && <Empty role={person.role} />}
+      {items.length > 0 && (
+        <section className="mb-9">
+          <h2 className="mb-0">For the {ROLE_LABEL[person.role]}</h2>
+          <p className="text-soft">
+            {can(person.role, Permission.decide)
+              ? 'Files you can decide. Any that someone referred to you come first.'
+              : 'A value or a scan to check, or an email to the broker to approve.'}
+          </p>
+          <ul className={LIST}>
+            {items.map((item, i) => (
+              <SubmissionRow key={item.id} item={item} note={item.headline} place={i} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {elsewhere > 0 && (
+        <p className="text-soft">
+          {plural(elsewhere, 'open file')} {elsewhere === 1 ? 'is' : 'are'} with someone else.{' '}
+          <Link to="/files" className={TEXT_LINK}>
+            See all files
+          </Link>
+        </p>
+      )}
     </Page>
   );
 }

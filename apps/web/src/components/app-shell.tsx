@@ -47,9 +47,15 @@ export function AppShell({
         <NavLink to="/" className="py-3 text-2xl tracking-[-0.03em]">
           Tarnfield
         </NavLink>
-        <nav aria-label="Main" className="flex gap-6 text-base max-sm:order-3 max-sm:w-full">
+        <nav
+          aria-label="Main"
+          className="flex gap-6 text-base max-sm:order-3 max-sm:gap-4 max-sm:w-full"
+        >
           <NavLink to="/" end className={linkClass}>
             Queue
+          </NavLink>
+          <NavLink to="/files" className={linkClass}>
+            All files
           </NavLink>
           {can(person.role, Permission.workFiles) && (
             <NavLink to="/inbox" className={linkClass}>

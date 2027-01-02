@@ -40,7 +40,7 @@ test('a reply from the broker finishes a file that was waiting', async ({ page }
   await page.getByRole('button', { name: 'Approve and send' }).click();
   await page.getByRole('button', { name: 'Use the sample reply' }).click();
   await expect(page.getByText('Ready to decide')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('This file is with the Underwriter.')).toBeVisible();
+  await expect(page.getByText('This file is with the underwriters.')).toBeVisible();
 });
 
 test('shows which agent is working on a file', async ({ page }) => {
@@ -86,7 +86,7 @@ test('an assistant works on a file without seeing the recommendation', async ({ 
   await signIn(page, 'Ama Boateng');
   await expect(page.getByRole('link', { name: 'Records' })).toBeHidden();
   await openSample(page, 'orrin');
-  await expect(page.getByText('This file is with the Underwriter.')).toBeVisible();
+  await expect(page.getByText('This file is with the underwriters.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Correct a value' })).toBeVisible();
   await expect(page.getByText('The agents recommend')).toBeHidden();
   await page.goto('/records');
@@ -124,11 +124,11 @@ test('someone sends in an email of their own, with a PDF and a spreadsheet', asy
 
 test('the queue can show the soonest start date first', async ({ page }) => {
   await signIn(page, 'Leon Fisk');
-  await openSample(page, 'marlow');
+  await openSample(page, 'summit');
   await openSample(page, 'orrin');
   await page.goto('/');
   await page.getByRole('radio', { name: 'Cover starts soonest' }).check();
-  const waiting = page.locator('section').filter({ hasText: 'Waiting for you' });
+  const waiting = page.locator('section').filter({ hasText: 'For the Underwriter' });
   const starts = await waiting.getByText(/^Starts /).allTextContents();
   const days = starts.map((text) => Date.parse(`${text.replace('Starts ', '')} 2027`));
   expect(days.length).toBeGreaterThan(1);
@@ -159,9 +159,9 @@ test('an underwriter can decline a small file the guide says no to', async ({ pa
 test('leads from a file to the guide it was checked against', async ({ page }) => {
   await signIn(page, 'Leon Fisk');
   await openSample(page, 'kessler');
-  await page.goto('/');
+  await page.goto('/files');
   const row = page.getByRole('link', { name: /Kessler/ }).first();
-  await expect(row).toContainText('Needs the Senior underwriter');
+  await expect(row).toContainText('With the Senior underwriter');
   await row.click();
   await page.getByRole('link', { name: 'See the guide' }).click();
   await expect(page.getByRole('heading', { name: 'Appetite guide' })).toBeVisible();
@@ -253,11 +253,47 @@ test('every page fits a phone', async ({ page }) => {
   await signIn(page, 'Leon Fisk');
   const file = await openSample(page, 'tolland');
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/', '/inbox', '/records', '/rules', '/checklist', file]) {
+  for (const path of ['/', '/files', '/inbox', '/records', '/rules', '/checklist', file]) {
     await page.goto(path);
     await expect(page.locator('h1')).toBeVisible();
     await page.waitForLoadState('networkidle').catch(() => undefined);
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(extra, path).toBeLessThanOrEqual(0);
   }
+});
+
+test('each role finds its own work in the queue, and everyone’s under All files', async ({
+  page,
+}) => {
+  await signIn(page, 'Leon Fisk');
+  for (const sample of ['larkspur', 'hartwell', 'sable', 'northgate'])
+    await openSample(page, sample);
+  const own = [
+    ['Ama Boateng', 'Larkspur Business Center'],
+    ['Leon Fisk', 'Hartwell Bicycles'],
+    ['Victor Osei', 'Sable Point Inn'],
+    ['Helen Marsh', 'Northgate Appliance Distribution'],
+  ] as const;
+  const companies = own.map(([, company]) => company);
+  for (const [name, company] of own) {
+    await signIn(page, name);
+    await expect(page.getByRole('link', { name: company }).first()).toBeVisible();
+    for (const other of companies.filter((each) => each !== company))
+      await expect(page.getByRole('link', { name: other })).toHaveCount(0);
+    await page.getByRole('link', { name: 'All files', exact: true }).click();
+    for (const each of companies)
+      await expect(page.getByRole('link', { name: each }).first()).toBeVisible();
+  }
+  // Helen looks for what the senior underwriter still has to do, opens it and comes back.
+  await page.getByRole('button', { name: /^Senior underwriter/ }).click();
+  await expect(page.getByRole('link', { name: 'Northgate' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Sable Point Inn' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Your decision' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: /^Senior underwriter/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await signIn(page, 'Imran Qureshi');
+  await expect(page.getByText('so nothing waits here')).toBeVisible();
 });

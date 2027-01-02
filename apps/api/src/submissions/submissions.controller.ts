@@ -41,6 +41,11 @@ export class SubmissionsController {
     return this.queries.queue(person.role);
   }
 
+  @Get('all')
+  all(@CurrentPerson() person: Person) {
+    return this.queries.all(person.role);
+  }
+
   @Get(':id')
   detail(@CurrentPerson() person: Person, @SubmissionId() id: string) {
     return this.queries.detail(id, person.role);

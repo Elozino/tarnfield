@@ -8,6 +8,7 @@ export * from './schemas/checks.js';
 export * from './schemas/submission.js';
 export * from './authority.js';
 export * from './permissions.js';
+export * from './desks.js';
 export * from './buildings.js';
 export * from './facts.js';
 export * from './notices.js';

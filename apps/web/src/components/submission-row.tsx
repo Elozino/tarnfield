@@ -1,4 +1,4 @@
-import { isOpenForDecision, LEVEL, type QueueItem, ROLE_LABEL } from '@tarnfield/shared';
+import { isClosed, isOpenForDecision, type QueueItem, withDesk } from '@tarnfield/shared';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { age, shortDay, usd } from '@/lib/format';
@@ -10,11 +10,14 @@ export function SubmissionRow({
   item,
   note,
   place,
+  showDesk = false,
 }: {
   item: QueueItem;
   note: ReactNode;
   /** Where it comes in a list whose rows arrive one after another. */
   place?: number;
+  /** In a list that mixes everyone’s files: where this one is, and with whom. */
+  showDesk?: boolean;
 }) {
   const recommendation = isOpenForDecision(item.status) ? item.recommendation : null;
   return (
@@ -34,16 +37,15 @@ export function SubmissionRow({
         </span>
         <span className="max-sm:order-3 max-sm:col-span-2">{note}</span>
         <span className="grid min-w-36 justify-items-end gap-0.5 text-sm text-soft">
-          {recommendation ? (
+          {(showDesk || !recommendation) && <StatusText status={item.status} />}
+          {showDesk && !isClosed(item.status) && (
+            <span className="text-right text-ink">{withDesk(item.desk)}</span>
+          )}
+          {recommendation && (
             <>
               <Verdict action={recommendation} />
-              {item.requiredRole && LEVEL[item.requiredRole] > LEVEL[item.assignedRole] && (
-                <span className="text-right">Needs the {ROLE_LABEL[item.requiredRole]}</span>
-              )}
               <span>{usd(item.insuredValue)} insured</span>
             </>
-          ) : (
-            <StatusText status={item.status} />
           )}
           {item.startDate && <span>Starts {shortDay(item.startDate)}</span>}
           <span>{age(item.receivedAt)}</span>

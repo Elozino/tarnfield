@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   authorityFor,
   can,
+  deskOf,
   DocumentKind,
   guideResult,
   isWaitingForUs,
@@ -55,6 +56,7 @@ const iso = <T extends { createdAt: Date }>(row: T) => ({
 
 /** What a broker writes: their first email, and any reply. */
 const FROM_BROKER = [DocumentKind.email, DocumentKind.reply];
+const MOST_ROWS = 1000;
 const CLOSED = [SubmissionStatus.quoted, SubmissionStatus.declined];
 const authorityOf = ({ insuredValue, checks }: typeof preparations.$inferSelect, rules: Rules) =>
   authorityFor({ insuredValue, guide: guideResult(checks) }, rules);
@@ -88,6 +90,10 @@ export class SubmissionQueriesService {
     return rows.map((submission) => {
       const preparation = bySubmission.get(submission.id);
       const authority = preparation && authorityOf(preparation, rules);
+      const requiredRole =
+        preparation?.recommendation && authority
+          ? roleToFollow(preparation.recommendation, authority)
+          : null;
       return rowFor(role, {
         id: submission.id,
         ref: `TCI-${submission.number}`,
@@ -98,14 +104,12 @@ export class SubmissionQueriesService {
         receivedAt: submission.receivedAt.toISOString(),
         isLate: late.has(submission.id),
         assignedRole: submission.assignedRole,
+        desk: deskOf({ ...submission, requiredRole }),
         headline: submission.headline,
         recommendation: preparation?.recommendation ?? null,
         insuredValue: preparation?.insuredValue || null,
         startDate: preparation?.facts.scalars.effectiveDate?.value ?? null,
-        requiredRole:
-          preparation?.recommendation && authority
-            ? roleToFollow(preparation.recommendation, authority)
-            : null,
+        requiredRole,
       });
     });
   }
@@ -123,7 +127,7 @@ export class SubmissionQueriesService {
     return new Set(lastEmails.flatMap(({ id, at }) => (at && lateFrom(at) <= now ? [id] : [])));
   }
 
-  /** Files already in approval come first, then complete ones, oldest first. */
+  /** What this role has to do next: what someone referred first, then the rest, oldest first. */
   async queue(role: Role): Promise<QueueView> {
     const rows = await this.db
       .select()
@@ -133,11 +137,24 @@ export class SubmissionQueriesService {
         sql`case ${submissions.status} when 'in_approval' then 0 when 'ready' then 1 else 2 end`,
         asc(submissions.receivedAt),
       )
-      .limit(300);
+      .limit(MOST_ROWS);
+    const open = await this.items(role, rows);
+    const items = open.filter(({ desk }) => desk === role);
     return {
-      items: await this.items(role, rows),
+      items,
+      elsewhere: open.length - items.length,
       stats: can(role, Permission.seeResults) ? await this.results() : null,
     };
+  }
+
+  /** Every file, open or closed, with who has it. Oldest first. */
+  async all(role: Role): Promise<QueueItem[]> {
+    const rows = await this.db
+      .select()
+      .from(submissions)
+      .orderBy(desc(submissions.receivedAt))
+      .limit(MOST_ROWS);
+    return this.items(role, rows.toReversed());
   }
 
   /** How the team is doing. */

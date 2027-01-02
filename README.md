@@ -14,16 +14,18 @@ Built for the Lyzr challenge. Tarnfield Commercial Insurance is fictional, and s
 
 Sign in with a test account. They all use the password given with our submission.
 
-| Username                   | Role                       | Try this                                                                                                       |
-| -------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `ama@tarnfield.example`    | Underwriting assistant     | Open Copperfield Bakeries, then approve the email the agent drafted. Then compare the scan in Norbury Hardware |
-| `leon@tarnfield.example`   | Underwriter                | Quote Ainsley Fabrics. Then open Stonebridge Suites: it is above his limit, so he refers it                    |
-| `nadia@tarnfield.example`  | Underwriter                | A second underwriter, to share the queue                                                                       |
-| `victor@tarnfield.example` | Senior underwriter         | Quote the Stonebridge Suites file that Leon referred                                                           |
-| `helen@tarnfield.example`  | Chief Underwriting Officer | Decide Ironwood Frozen Meals, or change the guide                                                              |
-| `imran@tarnfield.example`  | Compliance                 | Open Records, check that nothing was altered, and download the full record of a submission                     |
+| Username                   | Role                       | Try this                                                                                                 |
+| -------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `ama@tarnfield.example`    | Underwriting assistant     | Open Pemberton Inns, then approve the email the agent drafted. Then compare the scan in Norbury Hardware |
+| `leon@tarnfield.example`   | Underwriter                | Quote Ainsley Fabrics. Then find a file under All files that is above his limit, and try to quote it     |
+| `nadia@tarnfield.example`  | Underwriter                | A second underwriter, to share the queue                                                                 |
+| `victor@tarnfield.example` | Senior underwriter         | Decide Merriton Outlets, where the form and the schedule disagree                                        |
+| `helen@tarnfield.example`  | Chief Underwriting Officer | Decide Ironwood Frozen Meals, or change the guide                                                        |
+| `imran@tarnfield.example`  | Compliance                 | Open Records, check that nothing was altered, and download the full record of a submission               |
 
-The queue starts with twenty submissions, all undecided. Seven wait for the assistant, and the rest are ready for an underwriter:
+Each role's Queue holds only the files that wait for that role. **All files** shows every submission, how far it has come and who has the next step, and can be narrowed to one role.
+
+The app starts with twenty submissions, all undecided. Seven wait for the assistant and five for an underwriter. Six are for the senior underwriter and two for the chief. On the live demo, some have been worked on since.
 
 | In the queue                     | What it tests                               | What should happen                         |
 | -------------------------------- | ------------------------------------------- | ------------------------------------------ |
@@ -108,7 +110,7 @@ Appetite guide and approval limits (code, not AI)
 Recommendation agent ──▶ the rules can overrule it, never the other way round
    │
    ▼
-An underwriter decides, or refers it up ──▶ policy system, broker told, record sealed
+The first person whose limit covers it decides, or refers it up ──▶ policy system, broker told, record sealed
 ```
 
 | Agent                | What it does                                                                                      |
@@ -139,6 +141,8 @@ It depends on the total insured value, and on whether the file has a reason to r
 | A business the guide declines, up to $10 million | Decline or refer | Quote or decline   | Quote or decline           |
 
 The limits still apply to the last two rows: a file with a reason to refer goes to the chief above $50 million, and an underwriter cannot decline anything above $10 million. The Guide page in the app shows this table for the rules in force, worked out by the same code that enforces it.
+
+Once a file is complete, it waits in the queue of the first person who can decide it under these rules, so a file for the chief does not sit in an underwriter's list. This is code, not an agent, and it decides nothing. An underwriter can still refer any file, and then it waits for whoever they chose.
 
 ### What keeps it safe
 
@@ -254,7 +258,7 @@ Dana had no answer on these, and asked what we would assume.
 
 ### 3. What each role can see
 
-**Assumption:** Everyone may see the files and the rules. Assistants do not see the recommendation or the checks. Once a file is decided, they see the decision and its reason. Compliance reads everything and changes nothing. Senior underwriters and above see how the team is doing.
+**Assumption:** Everyone may see the files, who has each one, and the rules. Assistants do not see the recommendation or the checks, and a complete file only says that it is with the underwriters, because naming the senior underwriter would hint at why. Once a file is decided, they see the decision and its reason. Compliance reads everything and changes nothing. Senior underwriters and above see how the team is doing.
 
 **Why:** Assistants speak to brokers every day, so nobody should be able to give away a decision before it is made. Compliance should not be able to change what it oversees.
 

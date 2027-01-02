@@ -14,6 +14,7 @@ import {
   ROLE_LABEL,
   rolesAbove,
   type SubmissionDetail,
+  withDesk,
 } from '@tarnfield/shared';
 import { useState } from 'react';
 import { api } from '@/lib/api';
@@ -118,7 +119,10 @@ function DecisionForm({
       <h2>Your decision</h2>
       {!canClose(Action.quote) && (
         <p className="text-soft">
-          {WHY_NOT[guideResult(checks)]} Only the {ROLE_LABEL[authority.quote]} can quote it.
+          {WHY_NOT[guideResult(checks)]} Only the {ROLE_LABEL[authority.quote]} can quote it
+          {submission.desk === authority.quote && role !== submission.desk
+            ? ', and it is already in their queue. Refer it to add your reason.'
+            : '.'}
         </p>
       )}
       <fieldset className="mb-4 grid gap-2 sm:auto-cols-fr sm:grid-flow-col">
@@ -208,7 +212,7 @@ export function Decision({
   if (!authority || !isDecidingRole(role) || LEVEL[role] < LEVEL[holder]) {
     return (
       <Sheet title="Decision">
-        <p className="mb-0">This file is with the {ROLE_LABEL[holder]}.</p>
+        <p className="mb-0">{withDesk(submission.desk).replace('With', 'This file is with')}.</p>
       </Sheet>
     );
   }

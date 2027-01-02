@@ -1,10 +1,10 @@
 import {
   can,
+  Desk,
   isClosed,
   Permission,
   type QueueItem,
   type Role,
-  ROLE_LABEL,
   type SubmissionDetail,
   SubmissionStatus,
   isOpenForDecision,
@@ -20,14 +20,16 @@ export function rowFor(role: Role, item: QueueItem): QueueItem {
     ...item,
     recommendation: null,
     requiredRole: null,
+    // Which underwriter has it would say how large it is, or that something is wrong with it.
+    desk: isOpenForDecision(item.status) ? Desk.deciders : item.desk,
     headline: isAdvice ? withoutAdvice(item) : item.headline,
   };
 }
 
-function withoutAdvice({ status, assignedRole }: QueueItem) {
+function withoutAdvice({ status }: QueueItem) {
   if (status === SubmissionStatus.quoted) return 'Quoted';
   if (status === SubmissionStatus.declined) return 'Declined';
-  return `Complete, and with the ${ROLE_LABEL[assignedRole]}`;
+  return 'Complete, and with the underwriters';
 }
 
 /** An event that gives away what was recommended, or a decision still being weighed. */

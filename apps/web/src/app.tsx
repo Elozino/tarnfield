@@ -9,6 +9,7 @@ import { Page } from './components/frame';
 import { AppSkeleton } from './components/loading';
 import { sessionQuery } from './lib/queries';
 import { ChecklistPage } from './routes/checklist';
+import { FilesPage } from './routes/files';
 import { InboxPage } from './routes/inbox';
 import { QueuePage } from './routes/queue';
 import { RecordsPage } from './routes/records';
@@ -52,6 +53,7 @@ function SignedIn({ session }: { session: Session }) {
       <CrashGuard>
         <Routes>
           <Route path="/" element={<QueuePage person={person} />} />
+          <Route path="/files" element={<FilesPage person={person} />} />
           <Route
             path="/inbox"
             element={
