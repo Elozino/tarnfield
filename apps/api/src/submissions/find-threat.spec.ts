@@ -112,7 +112,7 @@ describe('findThreat', () => {
   it('lets every clean sample through', () => {
     const folder = new URL('../../samples/', import.meta.url).pathname;
     const files = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(
-      (name) => /\.\w+$/.test(name) && !name.startsWith('harlow'),
+      (name) => /\.\w+$/.test(name) && !/^(harlow|wexford)/.test(name),
     );
     expect(files.length).toBeGreaterThan(20);
     for (const name of files) expect(findThreat(readFileSync(folder + name)), name).toBeNull();

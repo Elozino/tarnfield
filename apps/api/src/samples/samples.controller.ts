@@ -5,6 +5,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { SubmissionQueriesService } from '../submissions/submission-queries.service.js';
 import { SubmissionsService } from '../submissions/submissions.service.js';
 import { sendFile } from '../common/send-file.js';
+import { QUEUE_SAMPLES } from './queue-samples.js';
 import { readSampleFile, sampleFileNames, SAMPLES } from './samples.js';
 import type { Response } from 'express';
 
@@ -23,6 +24,7 @@ export class SamplesController {
       id,
       company,
       shows,
+      inQueue: QUEUE_SAMPLES.some((sample) => sample.id === id),
       files: sampleFileNames(id),
       test: can(role, Permission.seeAdvice) ? { expected, last: lastRuns.get(id) ?? null } : null,
     }));

@@ -244,6 +244,8 @@ export interface SampleView {
   company: string;
   shows: string;
   files: string[];
+  /** The queue starts with it, so sending it in makes a second copy. */
+  inQueue: boolean;
   /** What should happen and what last did, for roles that may see recommendations. */
   test: {
     expected: SampleOutcome;

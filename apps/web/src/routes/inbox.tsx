@@ -94,6 +94,15 @@ const SampleRow = ({ sample, isBusy, isSending, onSend }: SampleRowProps) => (
 function Samples() {
   const samples = useQuery(samplesQuery);
   const send = useAction((id: string) => api.post<Created>(`samples/${id}`), useOpenSubmission());
+  const row = (sample: SampleView) => (
+    <SampleRow
+      key={sample.id}
+      sample={sample}
+      isBusy={send.isPending}
+      isSending={send.isPending && send.variables === sample.id}
+      onSend={() => send.mutate(sample.id)}
+    />
+  );
   return (
     <section>
       <h2>Ready-made submissions</h2>
@@ -104,17 +113,12 @@ function Samples() {
       {!samples.data && <Problem error={samples.error} onRetry={samples.refetch} />}
       {samples.isPending && <SamplesSkeleton />}
       {samples.data && (
-        <ul className={LIST}>
-          {samples.data.map((sample) => (
-            <SampleRow
-              key={sample.id}
-              sample={sample}
-              isBusy={send.isPending}
-              isSending={send.isPending && send.variables === sample.id}
-              onSend={() => send.mutate(sample.id)}
-            />
-          ))}
-        </ul>
+        <>
+          <ul className={LIST}>{samples.data.filter(({ inQueue }) => !inQueue).map(row)}</ul>
+          <h2 className="mt-8">In the queue from the start</h2>
+          <p className="text-soft">Send one in again to get a fresh copy, still to be decided.</p>
+          <ul className={LIST}>{samples.data.filter(({ inQueue }) => inQueue).map(row)}</ul>
+        </>
       )}
     </section>
   );

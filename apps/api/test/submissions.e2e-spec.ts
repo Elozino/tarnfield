@@ -122,6 +122,19 @@ describe('preparing', () => {
     ['redfern', 'ready', 'decline', 'senior'],
     ['lakefront', 'ready', 'refer', 'senior'],
     ['brightwick', 'ready', 'decline', 'underwriter'],
+    ['ainsley', 'ready', 'quote', 'underwriter'],
+    ['hartwell', 'ready', 'quote', 'underwriter'],
+    ['summit', 'ready', 'quote', 'underwriter'],
+    ['maplewood', 'ready', 'quote', 'underwriter'],
+    ['thornbury', 'ready', 'decline', 'underwriter'],
+    ['stonebridge', 'ready', 'quote', 'senior'],
+    ['castlegate', 'ready', 'refer', 'senior'],
+    ['merriton', 'ready', 'refer', 'senior'],
+    ['dunmore', 'ready', 'refer', 'senior'],
+    ['sable', 'ready', 'refer', 'senior'],
+    ['kingsley', 'ready', 'refer', 'senior'],
+    ['northgate', 'ready', 'quote', 'cuo'],
+    ['ironwood', 'ready', 'refer', 'cuo'],
   ])('%s ends %s with %s for the %s', async (id, status, recommendation, requiredRole) => {
     const s = await prepare(id);
     expect({
@@ -152,6 +165,45 @@ describe('preparing', () => {
     expect((await call('ama', 'POST', `samples/replies/${s.id}`)).status).toBe(204);
     await drain();
     expect(await get(s.id)).toMatchObject({ status: 'ready', recommendation: 'quote' });
+  });
+
+  it.each([
+    ['copperfield', ['Year built for Xenia', 'Year built for Muncie'], 'quote', 'underwriter'],
+    ['tidewell', ['Cover starts', 'Annual revenue'], 'quote', 'underwriter'],
+    ['larkspur', ['Claims history for the last five years'], 'quote', 'underwriter'],
+    [
+      'wexford',
+      ['A clean copy of Claims history.pdf', 'Claims history for the last five years'],
+      'quote',
+      'underwriter',
+    ],
+    ['pemberton', ['Insured value for Salina'], 'quote', 'senior'],
+  ])(
+    'gives the assistant %s to ask about, and its reply is enough',
+    async (id, missing, recommendation, requiredRole) => {
+      const s = await prepare(id);
+      expect(s.status).toBe('needs_check');
+      const { subject, body } = s.messages[0]!;
+      expect(body.match(/^- /gm)).toHaveLength(missing.length);
+      for (const label of missing) expect(body).toContain(label);
+      await call('ama', 'POST', `submissions/${s.id}/emails`, { subject, body });
+      await call('ama', 'POST', `samples/replies/${s.id}`);
+      await drain();
+      const after = await get(s.id);
+      expect(after).toMatchObject({ status: 'ready', recommendation, requiredRole });
+    },
+  );
+
+  it.each([
+    ['norbury', 'Norbury Hardware', 'quote'],
+    ['stanway', 'Stanway Cold Stores', 'refer'],
+  ])('gives the assistant the scan in %s to check', async (id, company, recommendation) => {
+    const s = await prepare(id);
+    expect(s).toMatchObject({ status: 'needs_check', insuredName: company });
+    const scan = s.documents.find((d) => d.scan)!;
+    await call('ama', 'POST', `submissions/${s.id}/scans/${scan.id}`, { text: scan.content });
+    await drain();
+    expect(await get(s.id)).toMatchObject({ status: 'ready', recommendation });
   });
 
   it('stops for a person when a value is not in the documents, and carries on once it is fixed', async () => {

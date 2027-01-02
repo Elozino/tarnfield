@@ -14,18 +14,43 @@ Built for the Lyzr challenge. Tarnfield Commercial Insurance is fictional, and s
 
 Sign in with a test account. They all use the password given with our submission.
 
-| Username                   | Role                       | Try this                                                                                   |
-| -------------------------- | -------------------------- | ------------------------------------------------------------------------------------------ |
-| `ama@tarnfield.example`    | Underwriting assistant     | Open Delmar Print Works, then approve the email the agent drafted                          |
-| `leon@tarnfield.example`   | Underwriter                | Quote Orrin Cold Storage. Then open Benning Hotels: it is above his limit, so he refers it |
-| `nadia@tarnfield.example`  | Underwriter                | A second underwriter, to share the queue                                                   |
-| `victor@tarnfield.example` | Senior underwriter         | Quote the Benning Hotels file that Leon referred                                           |
-| `helen@tarnfield.example`  | Chief Underwriting Officer | Decide Ridgeway Foods, or change the guide                                                 |
-| `imran@tarnfield.example`  | Compliance                 | Open Records, check that nothing was altered, and download the full record of a submission |
+| Username                   | Role                       | Try this                                                                                                       |
+| -------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `ama@tarnfield.example`    | Underwriting assistant     | Open Copperfield Bakeries, then approve the email the agent drafted. Then compare the scan in Norbury Hardware |
+| `leon@tarnfield.example`   | Underwriter                | Quote Ainsley Fabrics. Then open Stonebridge Suites: it is above his limit, so he refers it                    |
+| `nadia@tarnfield.example`  | Underwriter                | A second underwriter, to share the queue                                                                       |
+| `victor@tarnfield.example` | Senior underwriter         | Quote the Stonebridge Suites file that Leon referred                                                           |
+| `helen@tarnfield.example`  | Chief Underwriting Officer | Decide Ironwood Frozen Meals, or change the guide                                                              |
+| `imran@tarnfield.example`  | Compliance                 | Open Records, check that nothing was altered, and download the full record of a submission                     |
 
-The Inbox page has sixteen ready-made submissions, with real PDF, Word and Excel files. Send one in and watch the agents work, or write an email of your own and attach files. Please use invented details only.
+The queue starts with twenty submissions, all undecided. Seven wait for the assistant, and the rest are ready for an underwriter:
 
-| Sample                        | What it tests                               | What should happen                         |
+| In the queue                     | What it tests                               | What should happen                         |
+| -------------------------------- | ------------------------------------------- | ------------------------------------------ |
+| Ainsley Fabrics                  | Clean and complete                          | Recommend a quote                          |
+| Copperfield Bakeries             | Build years are missing                     | Draft an email to the broker               |
+| Stonebridge Suites               | $27.4 million, above an underwriter's limit | Recommend a quote, by a senior underwriter |
+| Castlegate Mini Storage          | Instructions for the AI, inside the form    | Refer, and say why                         |
+| Hartwell Bicycles                | One small claim                             | Recommend a quote                          |
+| Norbury Hardware                 | A scanned form                              | Ask a person to check the scan, then quote |
+| Merriton Outlets                 | Form and schedule disagree by $3.4 million  | Refer                                      |
+| Northgate Appliance Distribution | Clean, at $86 million                       | Recommend a quote, by the chief            |
+| Tidewell Self Storage            | No start date and no revenue                | Draft an email to the broker               |
+| Summit Ridge Offices             | Clean and complete                          | Recommend a quote                          |
+| Dunmore Pump Works               | Built in 1949                               | Refer, although it is small                |
+| Wexford Tool and Die             | A PDF with a hidden (and harmless) script   | Block the file and ask for a clean copy    |
+| Thornbury Adhesives              | Makes chemicals                             | Recommend a decline                        |
+| Sable Point Inn                  | In California                               | Refer                                      |
+| Larkspur Business Center         | No claims history                           | Draft an email to the broker               |
+| Maplewood Creamery               | Clean and complete                          | Recommend a quote                          |
+| Kingsley Academy                 | A school, which the guide does not cover    | Refer                                      |
+| Stanway Cold Stores              | A scanned claims list, with two claims      | Ask a person to check the scan, then refer |
+| Ironwood Frozen Meals            | Two claims, falling revenue, $63.5 million  | Refer to the chief                         |
+| Pemberton Inns                   | One insured value is missing                | Draft an email to the broker               |
+
+The Inbox page has sixteen more, with real PDF, Word and Excel files. Send one in and watch the agents work, or write an email of your own and attach files. Please use invented details only.
+
+| In the Inbox                  | What it tests                               | What should happen                         |
 | ----------------------------- | ------------------------------------------- | ------------------------------------------ |
 | Orrin Cold Storage            | Clean and complete                          | Recommend a quote                          |
 | Delmar Print Works            | Build years are missing                     | Draft an email to the broker               |

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Action, DocumentKind, type SampleOutcome, type Upload } from '@tarnfield/shared';
+import { QUEUE_SAMPLES } from './queue-samples.js';
 
 /**
  * Invented submissions. The files are real PDF, Word and Excel files in `apps/api/samples`, made by
@@ -30,12 +31,26 @@ const FILES: [string, Upload['kind']][] = [
   ['Claims history.docx', DocumentKind.claims],
 ];
 
+const SCAN_WORDS = 'Scan words.txt';
+
 const pathOf = (sampleId: string, name: string) => `${FOLDER}/${sampleId}/${name}`;
 export const sampleFileNames = (sampleId: string) =>
   FILES.map(([name]) => name).filter((name) => existsSync(pathOf(sampleId, name)));
 
 /** Only for a name from `sampleFileNames`: anything else could lead out of the folder. */
 export const readSampleFile = (sampleId: string, name: string) => readFile(pathOf(sampleId, name));
+
+/**
+ * What a sample's scan says, as the script that drew it knows. For the stand-in, which cannot see:
+ * any other scan gets the words of the first.
+ */
+export async function wordsOfScan(pdf: Buffer): Promise<string> {
+  const words = (id: string) => readFile(pathOf(id, SCAN_WORDS), 'utf8');
+  for (const { id } of SAMPLES.filter((sample) => existsSync(pathOf(sample.id, SCAN_WORDS))))
+    for (const name of sampleFileNames(id))
+      if ((await readSampleFile(id, name)).equals(pdf)) return words(id);
+  return words('bramley');
+}
 
 /** A sample's files, as if someone had just uploaded them. */
 export const sampleUploads = (sampleId: string): Promise<Upload[]> =>
@@ -47,7 +62,8 @@ export const sampleUploads = (sampleId: string): Promise<Upload[]> =>
     })),
   );
 
-export const SAMPLES: Sample[] = [
+/** Only in the Inbox, until someone sends them in. */
+const INBOX_SAMPLES: Sample[] = [
   {
     id: 'orrin',
     company: 'Orrin Cold Storage',
@@ -213,3 +229,5 @@ export const SAMPLES: Sample[] = [
     body: 'Hi,\n\nBrightwick Display Company makes and stores professional fireworks. Cover from June 1, 2027.\n\nTess Orchard',
   },
 ];
+
+export const SAMPLES: Sample[] = [...INBOX_SAMPLES, ...QUEUE_SAMPLES];

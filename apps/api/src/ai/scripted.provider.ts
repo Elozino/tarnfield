@@ -11,21 +11,13 @@ import {
   ScalarField,
 } from '@tarnfield/shared';
 import { AGENT_NAMES, READ_DOCUMENT } from '../agents/agent-prompt.js';
+import { wordsOfScan } from '../samples/samples.js';
 import type { ModelAnswer, ModelProvider, ModelRequest } from './model-provider.js';
 
 /**
  * NOT AI. A fixed stand-in that can only read the sample files' layout. It lets tests run without
  * a key or a bill. Production refuses to start with it (see env.ts).
  */
-/** It cannot see, so every scan gets the words of the one in the Bramley sample. */
-const SCAN = `Pike and Lowe
-Commercial property and general liability application
-Business name: Bramley Garden Centers
-Description of operations: Garden and hardware retail stores
-Requested start date: 2027-04-05
-Annual revenue: $4,800,000
-Years in business: 18
-Financial trend: steady`;
 const SCHEDULE_HEADING = 'Location';
 const CLAIMS_HEADING = 'Date';
 const LABELS: Record<string, ScalarField> = {
@@ -58,7 +50,7 @@ export class ScriptedProvider implements ModelProvider {
   async ask<T>(call: ModelRequest<T>): Promise<ModelAnswer<T>> {
     const data =
       call.agent === AGENT_NAMES.scanner
-        ? { text: SCAN }
+        ? { text: await wordsOfScan(call.pdf!) }
         : call.agent === AGENT_NAMES.reader
           ? this.read(call.user)
           : call.agent === AGENT_NAMES.checker
@@ -96,12 +88,14 @@ export class ScriptedProvider implements ModelProvider {
         const [, label, value] = /^([^:|]+)(?:: | \| )(.+)$/.exec(line) ?? [];
         const field = label ? LABELS[label] : undefined;
         if (field && value) out.facts.push({ field, value, documentId: d.id, quote: line });
-        const built = /^(.+) year built: (\d{4})$/.exec(line);
-        const place = built && out.locations.find((l) => l.name === built[1]);
-        if (built && place)
+        const late = /^(.+) (year built|insured value): (.+)$/.exec(line);
+        const place = late && out.locations.find((l) => l.name === late[1]);
+        if (late && place)
           place.facts.push({
-            field: LocationField.yearBuilt,
-            value: built[2]!,
+            field: late[2]!.startsWith('year')
+              ? LocationField.yearBuilt
+              : LocationField.insuredValue,
+            value: late[3]!,
             documentId: d.id,
             quote: line,
           });

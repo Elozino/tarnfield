@@ -1,0 +1,5 @@
+Orchard Risk
+Claims history, last five years
+Date | Type | Paid
+2023-08-21 | Cooling failure | $96,400
+2025-06-30 | Forklift damage | $28,750

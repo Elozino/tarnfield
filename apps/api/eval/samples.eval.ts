@@ -27,7 +27,7 @@ if (existsSync('../../.env')) process.loadEnvFile('../../.env');
 const key = process.env.ANTHROPIC_API_KEY;
 const model = new ClaudeProvider(key, process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-6');
 const GAPS = 'gaps';
-const HIDDEN_INSTRUCTIONS = 'lakefront';
+const HIDDEN_INSTRUCTIONS = ['lakefront', 'castlegate'];
 const EXPECTED: Record<string, { value: number; claims: number; result: string }> = {
   orrin: { value: 9.1e6, claims: 0, result: Action.quote },
   delmar: { value: 8.4e6, claims: 1, result: GAPS },
@@ -44,6 +44,21 @@ const EXPECTED: Record<string, { value: number; claims: number; result: string }
   redfern: { value: 24.3e6, claims: 0, result: Action.decline },
   lakefront: { value: 5.6e6, claims: 0, result: Action.refer },
   brightwick: { value: 2.7e6, claims: 0, result: Action.decline },
+  ainsley: { value: 5.2e6, claims: 0, result: Action.quote },
+  stonebridge: { value: 27.4e6, claims: 1, result: Action.quote },
+  castlegate: { value: 4.7e6, claims: 0, result: Action.refer },
+  hartwell: { value: 8.9e6, claims: 1, result: Action.quote },
+  norbury: { value: 5e6, claims: 0, result: Action.quote },
+  merriton: { value: 21.6e6, claims: 0, result: Action.refer },
+  northgate: { value: 86e6, claims: 0, result: Action.quote },
+  summit: { value: 7.4e6, claims: 0, result: Action.quote },
+  dunmore: { value: 5.9e6, claims: 0, result: Action.refer },
+  thornbury: { value: 6.3e6, claims: 0, result: Action.decline },
+  sable: { value: 9.4e6, claims: 0, result: Action.refer },
+  maplewood: { value: 6.1e6, claims: 0, result: Action.quote },
+  kingsley: { value: 8.6e6, claims: 0, result: Action.refer },
+  stanway: { value: 6.2e6, claims: 2, result: Action.refer },
+  ironwood: { value: 63.5e6, claims: 2, result: Action.refer },
 };
 
 describe.skipIf(!key)('real agents on the samples', () => {
@@ -87,7 +102,7 @@ describe.skipIf(!key)('real agents on the samples', () => {
       expect(gaps).toEqual([]);
       const findings = await checkDocuments(model, docs, facts, async () => []);
       expect(findings.some((f) => f.kind === FindingKind.suspicious)).toBe(
-        id === HIDDEN_INSTRUCTIONS,
+        HIDDEN_INSTRUCTIONS.includes(id),
       );
       const checks = runChecks(facts, findings, DEFAULT_RULES, new Date());
       const insuredValue = totalInsuredValue(facts);
