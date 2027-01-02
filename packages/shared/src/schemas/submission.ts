@@ -189,6 +189,15 @@ export interface EventView {
   action: string;
   detail: Record<string, unknown>;
 }
+/** The Records page shows this many at most. A search finds older ones. */
+export const MOST_ENTRIES = 200;
+/** One thing that was done, on the Records page. */
+export interface RecordEntry extends Omit<EventView, 'detail'> {
+  /** The reason a person gave, or why something was refused. */
+  why: string | null;
+  /** Null for a change to the guide, which is about no file. */
+  file: { id: string; ref: string; insuredName: string } | null;
+}
 export interface QueueItem {
   id: string;
   ref: string;

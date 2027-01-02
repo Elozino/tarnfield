@@ -6,6 +6,7 @@ import {
   LocationField,
   type QueueItem,
   type QueueView,
+  type RecordEntry,
   type SubmissionDetail,
   SubmissionStatus,
 } from '@tarnfield/shared';
@@ -658,6 +659,27 @@ describe('what each role can see', () => {
     const after = (await see('ama', s.id)).body;
     expect(after.decisions[0].reason).toBe('Outside what we want this year');
     expect(JSON.stringify(after)).not.toContain(summary);
+  });
+
+  it('records what was done, by whom, when and why, newest first', async () => {
+    const s = await prepare('ainsley');
+    const reason = 'A steady shop with no claims';
+    await decide('leon', s, { action: 'quote', premium: 21_000, reason });
+    const find = async (q: string) =>
+      (await call('imran', 'GET', `records?q=${encodeURIComponent(q)}`)).body as RecordEntry[];
+    const entries = await find(s.ref);
+    expect(entries.find(({ why }) => why === reason)).toMatchObject({
+      action: 'Decided to quote',
+      actor: 'Leon Fisk',
+      why: reason,
+      file: { id: s.id, ref: s.ref, insuredName: 'Ainsley Fabrics' },
+    });
+    expect(entries.at(-1)?.action).toBe('Submission received');
+    expect(entries.map(({ seq }) => seq)).toEqual(
+      entries.map(({ seq }) => seq).toSorted((a, b) => b - a),
+    );
+    expect((await find('leon fisk')).every(({ actor }) => actor.includes('Leon Fisk'))).toBe(true);
+    expect(await find('no such thing')).toEqual([]);
   });
 
   it('keeps records and team results to the roles that need them', async () => {

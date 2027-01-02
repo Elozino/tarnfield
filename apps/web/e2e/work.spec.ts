@@ -204,7 +204,7 @@ test('someone checks a scan, and only then is the file ready', async ({ page }) 
   await expect(page.getByText('$4,900,000', { exact: true })).toBeVisible();
 });
 
-test('finds a past submission by its broker', async ({ page }) => {
+test('finds what was done on a broker’s files', async ({ page }) => {
   await signIn(page, 'Leon Fisk');
   await openSample(page, 'kessler');
   await openSample(page, 'lakefront');
@@ -214,7 +214,7 @@ test('finds a past submission by its broker', async ({ page }) => {
     if (request.url().includes('/records?q=')) searches.push(request.url());
   });
   await page
-    .getByPlaceholder('Search by business, broker or reference')
+    .getByPlaceholder('Search by business, broker, reference or person')
     .pressSequentially('orchard', { delay: 40 });
   await expect(page.getByRole('link', { name: /Lakefront/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Kessler/ }).first()).toBeVisible();
@@ -296,4 +296,27 @@ test('each role finds its own work in the queue, and everyone’s under All file
   );
   await signIn(page, 'Imran Qureshi');
   await expect(page.getByText('so nothing waits here')).toBeVisible();
+});
+
+test('Records shows what was done, and All files where each file is', async ({ page }) => {
+  const reason = 'Chemicals are on the list we decline.';
+  await signIn(page, 'Leon Fisk');
+  await openSample(page, 'thornbury');
+  await decide(page, 'Decline', reason);
+  await expect(page.getByRole('heading', { name: 'Declined' })).toBeVisible();
+  for (const name of ['Leon Fisk', 'Victor Osei', 'Helen Marsh', 'Imran Qureshi']) {
+    await signIn(page, name);
+    await page.getByRole('link', { name: 'Records' }).click();
+    await expect(page.getByText('entries are intact')).toBeVisible();
+    const declined = page.getByRole('listitem').filter({ hasText: reason }).first();
+    await expect(declined).toContainText('Declined');
+    await expect(declined).toContainText('Leon Fisk');
+    await expect(declined.getByRole('link', { name: 'Thornbury Adhesives' })).toBeVisible();
+    await page.getByRole('link', { name: 'All files', exact: true }).click();
+    await expect(page.getByRole('link', { name: /Thornbury/ }).first()).toBeVisible();
+    await expect(page.getByText(reason)).toHaveCount(0);
+  }
+  await page.getByRole('link', { name: 'Records' }).click();
+  await page.getByRole('link', { name: 'Thornbury Adhesives' }).first().click();
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
 });

@@ -23,7 +23,7 @@ Sign in with a test account. They all use the password given with our submission
 | `helen@tarnfield.example`  | Chief Underwriting Officer | Decide Ironwood Frozen Meals, or change the guide                                                        |
 | `imran@tarnfield.example`  | Compliance                 | Open Records, check that nothing was altered, and download the full record of a submission               |
 
-Each role's Queue holds only the files that wait for that role. **All files** shows every submission, how far it has come and who has the next step, and can be narrowed to one role.
+Each role's Queue holds only the files that wait for that role. **All files** shows every submission, how far it has come and who has the next step, and can be narrowed to one role. **Records** is the history: what was done, by whom, when and why, with a check that no entry was changed.
 
 The app starts with twenty submissions, all undecided. Seven wait for the assistant and five for an underwriter. Six are for the senior underwriter and two for the chief. On the live demo, some have been worked on since.
 

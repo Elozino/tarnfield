@@ -32,7 +32,7 @@ export const PERMISSIONS: Record<Permission, { label: string; roles: readonly Ro
     roles: [underwriter, senior, cuo],
   },
   seeRecords: {
-    label: 'Search past submissions',
+    label: 'Look up what was done, by whom and when',
     roles: [underwriter, senior, cuo, compliance],
   },
   downloadRecords: {

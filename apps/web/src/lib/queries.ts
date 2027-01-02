@@ -4,6 +4,7 @@ import {
   type QueueItem,
   type QueueView,
   type RecordCheck,
+  type RecordEntry,
   type RulesView,
   type SampleView,
   type Session,
@@ -50,8 +51,8 @@ export const rulesQuery = queryOptions({
 export const recordsQuery = (search: string) =>
   queryOptions({
     queryKey: ['records', search],
-    queryFn: () => api.get<QueueItem[]>(`records?q=${encodeURIComponent(search)}`),
-    placeholderData: (previous: QueueItem[] | undefined) => previous,
+    queryFn: () => api.get<RecordEntry[]>(`records?q=${encodeURIComponent(search)}`),
+    placeholderData: (previous: RecordEntry[] | undefined) => previous,
   });
 export const recordCheckQuery = queryOptions({
   queryKey: ['record-check'],

@@ -10,6 +10,8 @@ import {
   Permission,
   type QueueItem,
   type QueueView,
+  type RecordEntry,
+  MOST_ENTRIES,
   type Role,
   roleToFollow,
   type Rules,
@@ -181,23 +183,42 @@ export class SubmissionQueriesService {
     return { ...stats!, ...agreement! };
   }
 
-  async search(role: Role, text: string) {
+  /** What was done, by whom and when, newest first. Where a file is now is in `all`. */
+  async history(text: string): Promise<RecordEntry[]> {
     const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
     const rows = await this.db
-      .select()
-      .from(submissions)
+      .select({
+        seq: auditEvents.seq,
+        at: auditEvents.at,
+        actor: auditEvents.actor,
+        actorType: auditEvents.actorType,
+        action: auditEvents.action,
+        why: sql<
+          string | null
+        >`coalesce(${auditEvents.detail} ->> 'reason', ${auditEvents.detail} ->> 'why')`,
+        fileId: submissions.id,
+        number: submissions.number,
+        insuredName: submissions.insuredName,
+      })
+      .from(auditEvents)
+      .leftJoin(submissions, eq(submissions.id, auditEvents.submissionId))
       .where(
         text
           ? or(
               ilike(submissions.insuredName, like),
               ilike(submissions.brokerName, like),
+              ilike(auditEvents.actor, like),
               sql`'TCI-' || ${submissions.number} ilike ${like}`,
             )
           : undefined,
       )
-      .orderBy(desc(submissions.receivedAt))
-      .limit(100);
-    return this.items(role, rows);
+      .orderBy(desc(auditEvents.seq))
+      .limit(MOST_ENTRIES);
+    return rows.map(({ at, fileId, number, insuredName, ...entry }) => ({
+      ...entry,
+      at: at.toISOString(),
+      file: fileId ? { id: fileId, ref: `TCI-${number}`, insuredName: insuredName! } : null,
+    }));
   }
 
   async detail(id: string, role: Role): Promise<SubmissionDetail> {

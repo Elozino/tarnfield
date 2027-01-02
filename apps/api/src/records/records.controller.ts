@@ -19,8 +19,8 @@ export class RecordsController {
   ) {}
 
   @Get()
-  search(@CurrentPerson() person: Person, @Query('q') q = '') {
-    return this.queries.search(person.role, q.trim().slice(0, MAX_SEARCH));
+  search(@Query('q') q = '') {
+    return this.queries.history(q.trim().slice(0, MAX_SEARCH));
   }
 
   @Get('check')
